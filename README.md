@@ -1906,12 +1906,15 @@ the same picture. At the street framing, one binary, interleaved with
 
 | | meshes awake | main world, physics aside |
 |---|---|---|
-| `--no-doze` | 210,500 | 60.2 / 59.5 ms |
-| default | 72,600 | 47.2 / 45.6 ms |
+| `--no-doze` | 210,600 | 57.3 / 57.1 ms |
+| default | 81,700 | 54.7 / 49.5 ms |
 
 Those milliseconds are from a four-core container with a software rasteriser
-sharing the cores, so read the ratio — a good fifth — and not the figure. What it
-is worth on a real GPU, where the render world's own per-entity work comes on
+sharing the cores, over seventeen frames, so read a direction out of them and
+no more: somewhere between a twentieth and an eighth. An earlier cut read a
+good fifth at 72,600 awake, but it also put to sleep things that can be knocked
+loose, which then vanished when they were. Whole-frame time did not move at
+all there, being the rasteriser's. What it is worth on a real GPU, where the render world's own per-entity work comes on
 top, has **not** been measured.
 
 **The minimap was paying for shadows.** Bevy builds the sun a full set of
