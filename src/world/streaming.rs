@@ -144,6 +144,15 @@ impl ActiveChunks {
     pub fn len(&self) -> usize {
         self.0.len()
     }
+
+    #[cfg(test)]
+    pub fn only(chunk: IVec2) -> Self {
+        Self(HashSet::from_iter([chunk]))
+    }
+
+    pub fn contains(&self, chunk: IVec2) -> bool {
+        self.0.contains(&chunk)
+    }
 }
 
 /// Throttle: streaming does not need to run every frame, and doing so would
@@ -224,7 +233,9 @@ pub fn update_streaming(
     mut active: ResMut<ActiveChunks>,
     mut timer: ResMut<StreamTimer>,
     cameras: Query<&GlobalTransform, With<crate::player::camera::CameraRig>>,
-    spawned: Query<(Entity, &ChunkOf)>,
+    // Including the ones `world::doze` has put to sleep, which every other query
+    // in the game is right not to see and this one would leak.
+    spawned: Query<(Entity, &ChunkOf), Allow<bevy::ecs::entity_disabling::Disabled>>,
 ) {
     if !timer.0.tick(time.delta()).just_finished() {
         return;

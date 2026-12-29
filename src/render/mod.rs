@@ -48,7 +48,7 @@ use bevy::anti_alias::taa::TemporalAntiAliasing;
 use bevy::camera::{Exposure, Hdr};
 use bevy::core_pipeline::prepass::{DeferredPrepass, DepthPrepass, MotionVectorPrepass};
 use bevy::core_pipeline::tonemapping::{DebandDither, Tonemapping};
-use bevy::light::atmosphere::ScatteringMedium;
+use bevy::light::atmosphere::{PhaseFunction, ScatteringMedium};
 use bevy::light::{Atmosphere, AtmosphereEnvironmentMapLight};
 use bevy::pbr::AtmosphereSettings;
 use bevy::pbr::{
@@ -82,17 +82,30 @@ pub(crate) const NIGHT_EV100: f32 = 9.7;
 /// or thirty kilometres of visibility a fair day actually has, a kilometre
 /// costs a few per cent of contrast, not most of it.
 ///
-/// The reason it read that way is the aerosol term. Bevy's `earth` medium is
-/// the standard atmospheric model, whose Mie density is tuned to reproduce the
-/// *sky* — and a model that gets the sky right at ten kilometres of path
-/// length is free to be far too thick over the first two, which is the only
-/// part of it this game is ever looking through.
-///
-/// Six tenths, which is where the town two kilometres off reads as a town and
-/// the sky is still blue. It is the one number in this file that changes what
-/// the game looks like at every distance at once, so it is written down here
-/// rather than tuned per shot.
+/// The reason it read that way turned out to be soot — see [`air`] — and this
+/// number was tuned while it was still in there. It stays, because thinner blue
+/// over a couple of kilometres is still what a fair day looks like; the haze
+/// has its own number below.
 const HAZE: f32 = 0.6;
+
+/// And how much aerosol, on top of that.
+///
+/// The standard model's is mountain air: on its own it would let you see two
+/// hundred kilometres. A river valley in Lower Bavaria in summer is good for
+/// thirty or forty, and that whiteness low in the sky is most of what separates
+/// a photograph of one from a rendering of the stratosphere.
+///
+/// Mostly it is about shade. The road in the shadow of a house went from
+/// (19, 41, 58) to (41, 51, 61) between nought and this, which is the
+/// difference between a shadow and a pool of ink.
+const AEROSOL: f32 = 25.0;
+
+/// How strongly that haze throws light straight on rather than sideways.
+///
+/// The standard model's 0.8 is droplets. Dust and smoke over land measure
+/// nearer 0.65, and it matters a good deal once there is a real amount of it:
+/// at 0.8 the horizon away from the sun was *darker* than the sky above it.
+const ASYMMETRY: f32 = 0.65;
 
 /// How far the aerial-perspective LUT is computed to, and how many depth
 /// slices it spends getting there.
@@ -258,6 +271,37 @@ fn detect(device: Option<&RenderDevice>) -> Capabilities {
     }
 }
 
+/// What that air is made of.
+///
+/// Bevy's `earth` medium as of 0.19 has the aerosol's two coefficients the wrong
+/// way round. Hillaire's model, which it follows, has haze *scatter* 3.996e-6
+/// and absorb a tenth of that; Bevy scatters 0.444e-6 and absorbs 3.996e-6.
+/// That is not haze, it is soot: nine tenths of the light that meets it is
+/// gone. Nothing failed, because the zenith is Rayleigh's business and came out
+/// blue — but the white that belongs low in the sky was missing from the
+/// environment map, so every shadow in the city was lit by the blue alone, and
+/// the hills were not hazed but painted over in navy. Several of the fills in
+/// `world::timeofday` were hung up to make good for it.
+///
+/// Swapped only while it is wrong, so that the release which mends it does not
+/// break it again here.
+fn air() -> ScatteringMedium {
+    let mut air = ScatteringMedium::default().with_density_multiplier(HAZE);
+    for term in &mut air.terms {
+        if matches!(term.phase, PhaseFunction::Mie { .. }) {
+            if term.absorption.x > term.scattering.x {
+                std::mem::swap(&mut term.absorption, &mut term.scattering);
+            }
+            term.phase = PhaseFunction::Mie {
+                asymmetry: ASYMMETRY,
+            };
+            term.absorption *= AEROSOL;
+            term.scattering *= AEROSOL;
+        }
+    }
+    air
+}
+
 /// The air the city sits in.
 ///
 /// Placed as an entity rather than a camera setting because it is a property of
@@ -280,9 +324,7 @@ fn spawn_atmosphere(mut commands: Commands, mut mediums: ResMut<Assets<Scatterin
             // other words. This is the value that keeps the horizon a city and
             // still puts something other than blue under a wall.
             ground_albedo: Vec3::new(0.16, 0.155, 0.15),
-            ..Atmosphere::earth(
-                mediums.add(ScatteringMedium::default().with_density_multiplier(HAZE)),
-            )
+            ..Atmosphere::earth(mediums.add(air()))
         },
     ));
 }
@@ -581,6 +623,26 @@ pub fn preset_from_arg(raw: Option<&str>) -> QualityPreset {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Whichever way round Bevy hands it over.
+    #[test]
+    fn the_air_has_haze_in_it_and_not_soot() {
+        let air = air();
+        let mut hazes = air
+            .terms
+            .iter()
+            .filter(|term| matches!(term.phase, PhaseFunction::Mie { .. }))
+            .peekable();
+        assert!(hazes.peek().is_some(), "no aerosol at all");
+        for haze in hazes {
+            assert!(
+                haze.scattering.x > haze.absorption.x * 5.0,
+                "an aerosol that scatters {} and swallows {}",
+                haze.scattering.x,
+                haze.absorption.x
+            );
+        }
+    }
 
     #[test]
     fn a_missing_render_device_reports_no_capabilities_rather_than_panicking() {

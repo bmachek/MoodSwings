@@ -142,7 +142,7 @@ bevy_egui, saves are RON.
 | Module | What lives there |
 |---|---|
 | `core` | States, schedule sets, `GameConfig` tunables, persisted settings/keybindings (`core::settings`), deterministic RNG, asset-root resolution, the screenshot harness |
-| `world` | City generator (incl. building kinds & vacant-lot zoning), road graph, chunk streaming, day/night, weather, the cloud deck overhead (`sky`), the shape of the ground and the hills round the town (`terrain`), the variation that keeps open ground from being one green (`ground`), how high everything lying flat on it is laid (`layer`), facades/LOD shells, window interiors, walk-in ground floors and the nave of a walk-in church (`interior`), drivable parking decks (`garage`), painted signs, ad posters & civic frontages (`signage`), park monuments (`statues`), the fountains and columns a real town keeps on its own squares (`monument`), real street networks baked from OpenStreetMap (`atlas`), what the game is allowed to call the buildings on them (`trading`), the frontages that fill them (`streetside`), the enamel plates on their corners (`streetname`) and the law under those — one-way arrows, no-entry discs, the boundary of the Fussgaengerzone (`roadsign`), churches & cathedrals, hollowed out where they are big enough to enter (`church`), stepped gables and pitched roofs for the old-town postcards (`gable`), the stadium and its Welle (`stadium`), the canal and its bridges (`river`), the parapets, lamps and pier heads where a street crosses a real river (`bridge`), lot furnishing (`lots`), what a building hangs on its face and puts out in front of it — pipes, boards, window boxes, bikes, terraces, dishes, tags and roller shutters on a clock (`frontage`), rubbish that scatters when you walk through it (`litter`), streetworks (`worksite`), pennants and washing strung over the narrow streets (`bunting`), chimney smoke and gully steam (`plume`), road wear, vegetation, props, world damage (`mayhem`), procedural + scanned textures |
+| `world` | City generator (incl. building kinds & vacant-lot zoning), road graph, chunk streaming, putting what is streamed but too far off to be drawn to sleep (`doze`), day/night, weather, the cloud deck overhead (`sky`), the shape of the ground and the hills round the town (`terrain`), the variation that keeps open ground from being one green (`ground`), how high everything lying flat on it is laid (`layer`), facades/LOD shells, window interiors, walk-in ground floors and the nave of a walk-in church (`interior`), drivable parking decks (`garage`), painted signs, ad posters & civic frontages (`signage`), park monuments (`statues`), the fountains and columns a real town keeps on its own squares (`monument`), real street networks baked from OpenStreetMap (`atlas`), what the game is allowed to call the buildings on them (`trading`), the frontages that fill them (`streetside`), the enamel plates on their corners (`streetname`) and the law under those — one-way arrows, no-entry discs, the boundary of the Fussgaengerzone (`roadsign`), churches & cathedrals, hollowed out where they are big enough to enter (`church`), stepped gables and pitched roofs for the old-town postcards (`gable`), the stadium and its Welle (`stadium`), the canal and its bridges (`river`), the parapets, lamps and pier heads where a street crosses a real river (`bridge`), lot furnishing (`lots`), what a building hangs on its face and puts out in front of it — pipes, boards, window boxes, bikes, terraces, dishes, tags and roller shutters on a clock (`frontage`), rubbish that scatters when you walk through it (`litter`), streetworks (`worksite`), pennants and washing strung over the narrow streets (`bunting`), chimney smoke and gully steam (`plume`), road wear, vegetation, props, world damage (`mayhem`), procedural + scanned textures |
 | `bounce` | The elastic simulation: bounce controller, impact response, launch, squash |
 | `player` | Input mapping, on-foot movement, camera rig, enter/exit |
 | `vehicle` | Arcade vehicle physics, specs, bodywork, comedy crash response (`impact`), lights, parked-car spawning, vans stopped with their hazards on and the courier unloading them (`delivery`) |
@@ -216,7 +216,7 @@ stop respawning the same city.
 
 ### The traps
 
-Ten things here have bitten more than once and none of them fail loudly:
+Eleven things here have bitten more than once and none of them fail loudly:
 
 - **The ground is only flat where the town is.** `world::terrain` displaces it,
   and about thirty spawners write a world y directly (`SIDEWALK_HEIGHT`,
@@ -310,6 +310,14 @@ Ten things here have bitten more than once and none of them fail loudly:
   height scaling with how long the player read the menu. It needs a run
   condition, not a `GameSet` gate. Anything else that ever applies a force
   outside the physics schedule needs the same one.
+- **Most of the street is asleep, and a query does not see the sleeping.**
+  `world::doze` puts Bevy's `Disabled` on streamed trimmings and car fittings
+  that are further off than they are drawn. A system that despawns such things,
+  or writes a state to them *once*, has to ask with `Allow<Disabled>` — as
+  `streaming` does — or it silently misses them; one that compares and catches
+  up, like the shutters, is fine. A chunk-owned thing that can walk off or be
+  knocked off must be a non-static `RigidBody` or a `Breakaway`, which is how
+  `doze` knows to leave it awake.
 - **`figure::FigureAssets` is inserted by `pedestrian::setup` and read by the
   player spawn**, and `mood::face::FaceAssets` by both. The ordering is
   Startup → PostStartup and is silently load-bearing.

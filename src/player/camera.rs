@@ -167,6 +167,12 @@ fn spawn_camera(mut commands: Commands) {
         // off; this says who owns it. Capture mode only repoints this
         // camera's render target, so the owner is the same one there.
         bevy_egui::PrimaryEguiContext,
+        // And a third thing that would otherwise be guessed: whose distance
+        // decides what is near enough to cast a shadow. In a window Bevy
+        // guesses right. Under `--screenshot --map` both cameras draw into
+        // textures, and when the map's won, every tree in the street was two
+        // hundred metres from it and lost its shadow.
+        bevy::camera::ShadowLodOrigin,
         Transform::from_xyz(0.0, 60.0, 120.0).with_rotation(Quat::from_euler(
             EulerRot::YXZ,
             rig.yaw,

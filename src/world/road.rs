@@ -69,7 +69,8 @@ pub struct RoadSettings {
     /// road, and the relief has to lie down at a grazing angle whatever it is
     /// relief of.
     pub wear: f32,
-    /// How coarse this surface's relief is, 0 to 1.
+    /// How coarse this surface's relief is, 0 to 1. Also how much dirt lies in
+    /// it: `trodden` in the shader scales by the same number.
     ///
     /// The shader lays a carriageway's normal map flat as the view goes flat
     /// along it, because asphalt's relief is a millimetre of chipping and a

@@ -7,6 +7,7 @@ pub mod bunting;
 pub mod church;
 pub mod citygen;
 pub mod decals;
+pub mod doze;
 pub mod facade;
 pub mod frontage;
 pub mod gable;
@@ -88,7 +89,12 @@ impl Plugin for WorldPlugin {
         ))
         // A second call rather than a longer tuple: `Plugins` is implemented up
         // to a fixed arity and the tuple above is at it.
-        .add_plugins((sky::SkyPlugin, ground::GroundPlugin, signals::SignalPlugin))
+        .add_plugins((
+            sky::SkyPlugin,
+            ground::GroundPlugin,
+            signals::SignalPlugin,
+            doze::DozePlugin,
+        ))
         // Everything in this city is made of rubber, and the solver is where
         // that is decided — see `rubber`.
         .insert_resource(rubber(&bounce))
@@ -263,6 +269,7 @@ fn generate_city(
         &mut meshes,
         &mut materials,
         &mut images,
+        &library,
     ));
     commands.insert_resource(streetside::build_assets(&mut meshes));
     commands.insert_resource(worksite::build_assets(
@@ -306,6 +313,7 @@ fn generate_city(
         &mut meshes,
         &mut materials,
         &mut images,
+        &library,
     ));
     commands.insert_resource(markings::build_assets(
         &mut meshes,

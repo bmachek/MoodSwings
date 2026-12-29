@@ -286,9 +286,24 @@ fn sun_color(hours: f32, cover: f32) -> Color {
 /// mixed into the shaded output *after* exposure, while the sky is radiance the
 /// camera meters — so quoting the sky's own brightness here paints a milky band
 /// noticeably brighter than the sky behind it.
+///
+/// Nor the same *hue*. By day it was the blue from overhead, and the hills over
+/// the town, which are always in this fog, stood round it like a sea. Low in
+/// the sky one looks through all of the haze there is and the blue goes to
+/// milk, so most of it goes here too.
+///
+/// And it is not quite opaque. It has one thing to hide, a chunk arriving nine
+/// hundred metres off, and that is hidden at seven eighths; the last eighth is
+/// all the hills have to show that there are woods and fields on them.
 fn fog_color(hours: f32, cover: f32) -> Color {
     let sky = LinearRgba::from(sky_color(hours, cover));
-    LinearRgba::rgb(sky.red * 0.42, sky.green * 0.42, sky.blue * 0.44).into()
+    let milk = LinearRgba::gray(sky.luminance());
+    let day = daylight(hours);
+    // Brighter by day than it was, because the horizon is; the night's figure
+    // was right and is left alone.
+    let mut haze = sky.mix(&milk, 0.5 * day) * 0.42f32.lerp(0.62, day);
+    haze.alpha = 0.86;
+    haze.into()
 }
 
 pub struct TimeOfDayPlugin;

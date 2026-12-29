@@ -50,7 +50,8 @@ struct RoadSettings {
     // zero for setts and slabs — see `world::road::RoadSettings`.
     wear: f32,
     // How coarse this surface's relief is, which decides how much of it
-    // survives being looked at edge-on.
+    // survives being looked at edge-on -- and how much dirt `trodden` finds
+    // lying in it.
     relief: f32,
     // How far the road has settled over what is buried under it, in metres.
     // See `dish`.
@@ -283,6 +284,40 @@ fn age(input: PbrInput) -> PbrInput {
     return pbr_input;
 }
 
+// How far apart two stretches of laid stone may be in tone, and across how many
+// metres that happens.
+const LAID: f32 = 0.55;
+const LAID_TILE: f32 = 9.0;
+
+// Ages stone, which does not age like tarmac.
+//
+// A sett does not crack and is not patched, so `age` leaves it alone, and what
+// was left was one scan repeated every metre and a half down a street four
+// hundred metres long. What does happen to a street of them is dirt: it is
+// polished pale where people walk and dark and damp where they do not, one
+// delivery of granite was never quite the colour of the next, and moss and sand
+// settle in the hollows. All of it broad and soft, all of it tone rather than
+// shape, so noise at two sizes is the whole of it.
+fn trodden(input: PbrInput) -> PbrInput {
+    var pbr_input = input;
+    if road.relief <= 0.001 {
+        return pbr_input;
+    }
+    let here = pbr_input.world_position.xz;
+    let broad = fbm(here / LAID_TILE) - 0.47;
+    let close = fbm(here / 1.7 + 31.0) - 0.47;
+    let tone = (broad + close * 0.55) * LAID * road.relief;
+    // Pale is dry and sandy, dark is damp and a shade greener.
+    let tint = vec3(1.0 + tone * 0.22, 1.0 + tone * 0.04, 1.0 - tone * 0.20);
+    pbr_input.material.base_color = vec4(
+        pbr_input.material.base_color.rgb * (1.0 + tone) * tint,
+        pbr_input.material.base_color.a,
+    );
+    pbr_input.material.perceptual_roughness =
+        clamp(pbr_input.material.perceptual_roughness - tone * 0.35, 0.3, 1.0);
+    return pbr_input;
+}
+
 // How much of the scan's relief survives, looking straight down at the road and
 // looking along it. The grazing figure is for the finest surface there is; a
 // coarse one keeps far more, and `road.relief` says which this is.
@@ -392,6 +427,7 @@ fn fragment(vertex_output: VertexOutput, @builtin(front_facing) is_front: bool) 
     // puddle over a crack is a puddle, and the wetness pass is the one that
     // knows that.
     pbr_input = age(pbr_input);
+    pbr_input = trodden(pbr_input);
     pbr_input = settle(pbr_input);
     pbr_input = pitted(pbr_input);
     pbr_input = wet(pbr_input);

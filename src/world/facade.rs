@@ -199,6 +199,26 @@ pub fn grain_for(district: super::citygen::District, slot: usize) -> &'static st
     walls[slot % walls.len()]
 }
 
+/// And in a rendered town, which render each palette slot is.
+///
+/// This was one scan for all six, and it was the one with the render falling
+/// off in patches: every house in the Altstadt had the same three bald spots in
+/// a different paint. Landshut looks after its postcard. So most walls are
+/// sound, and one in six is still waiting for the scaffolding.
+///
+/// With how much of each scan's relief to believe. The two sound ones carry
+/// theirs almost entirely at the size of a single texel, where a sun that only
+/// grazes the wall lights every other pixel of it and the render comes out as
+/// salt and pepper; what is broad enough to be seen survives being halved.
+const RENDER: [(&str, f32); 6] = [
+    (set::PLASTER_SMOOTH, 0.42),
+    (set::PLASTER_RUBBED, 0.55),
+    (set::PLASTER_SMOOTH, 0.42),
+    (set::PLASTER, 1.0),
+    (set::PLASTER_RUBBED, 0.55),
+    (set::PLASTER_SMOOTH, 0.42),
+];
+
 /// How the grain is dressed for each of a district's palette slots.
 ///
 /// The scans differ per slot too, but dressing them differently on top is what
@@ -242,13 +262,18 @@ impl FacadeGrain {
         palette: usize,
         detail: Handle<Image>,
     ) -> Self {
-        // A rendered town has one wall and six colours; every other town has a
-        // wall per district and per slot. See `CityStyle::rendered`.
-        let scanned = library.get(if style.rendered() {
-            set::PLASTER
+        // A rendered town is all render; every other town has a wall per
+        // district and per slot. See `CityStyle::rendered`. A clone fetched
+        // before there were three of them still has the first.
+        let (scanned, trust) = if style.rendered() {
+            let (render, trust) = RENDER[palette % RENDER.len()];
+            match library.get(render) {
+                Some(scanned) => (Some(scanned), trust),
+                None => (library.get(set::PLASTER), 1.0),
+            }
         } else {
-            grain_for(district, palette)
-        });
+            (library.get(grain_for(district, palette)), 1.0)
+        };
         let (tile, strength, swap) = DRESS[palette % DRESS.len()];
         let default = FacadeSettings::default();
         Self {
@@ -264,7 +289,7 @@ impl FacadeGrain {
                 // direction that does not exist.
                 strength: if scanned.is_some() { strength } else { 0.0 },
                 relief: if scanned.is_some() {
-                    default.relief
+                    default.relief * trust
                 } else {
                     0.0
                 },
@@ -274,7 +299,7 @@ impl FacadeGrain {
             color: scanned.map(|s| s.color.clone()),
             normal: scanned.map(|s| s.normal.clone()),
             roughness: scanned.map(|s| s.roughness.clone()),
-            // Two of the eleven sets ship without an occlusion map. White is
+            // Some of the sets ship without an occlusion map. White is
             // the right fallback for this one — it is a multiplier — so the
             // `Option` inside the `Option` can flatten.
             occlusion: scanned.and_then(|s| s.occlusion.clone()),
