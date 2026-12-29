@@ -433,7 +433,7 @@ fn maintain_population(
             let away = midpoint.distance(focus);
             (crowd.spawn_min..crowd.spawn_max)
                 .contains(&away)
-                .then(|| (edge, edge.length / (1.0 + away / 40.0)))
+                .then_some((edge, edge.length / (1.0 + away / 40.0)))
         })
         .collect();
     let total: f32 = candidates.iter().map(|(_, weight)| weight).sum();
