@@ -320,7 +320,7 @@ Thirteen things here have bitten more than once and none of them fail loudly:
   `doze` knows to leave it awake.
 - **A streamed mesh with no component of ours on it stops existing.**
   `world::weld` copies every such piece into one mesh per material and despawns
-  it two frames after it was spawned. Anything that will later be moved,
+  it two frames after that, a handful of frames after it was spawned. Anything that will later be moved,
   repainted or looked up needs a marker component *in the spawn itself*, or an
   `Entity` kept somewhere will point at nothing.
 - **A shader that does not parse fails at run time, in a log line.** Since Bevy

@@ -91,6 +91,13 @@ struct Seam {
     indexed: bool,
 }
 
+/// On what this module has made, so that it does not take it for a delivery.
+///
+/// A weld is a mesh, a material and a place with a chunk, which is the exact
+/// description of a piece; without this every chunk went round twice.
+#[derive(Component)]
+struct Welded;
+
 /// Chunks whose pieces are waiting, and pieces waiting to be taken away.
 #[derive(Resource, Default)]
 struct Bench {
@@ -103,6 +110,9 @@ struct Bench {
     plain: HashMap<ArchetypeId, bool>,
     pieces: usize,
     welds: usize,
+    /// The longest one frame has spent welding, in milliseconds. The one cost
+    /// this has that a still picture of the frame time cannot show.
+    worst: f32,
 }
 
 pub struct WeldPlugin;
@@ -117,11 +127,16 @@ impl Plugin for WeldPlugin {
             Update,
             // Welding before gathering: a piece is welded in the frame after it
             // was first seen, so whoever watches for `Added` has seen it too.
-            (weld, gather)
+            (weld.run_if(has_work), gather)
                 .chain()
                 .before(super::streaming::update_streaming),
         );
     }
+}
+
+/// `weld` has the world to itself while it runs, so it does not run for nothing.
+fn has_work(bench: Res<Bench>) -> bool {
+    !bench.order.is_empty() || !bench.spent.is_empty()
 }
 
 /// Notes what the streamer has spawned.
@@ -136,6 +151,7 @@ fn gather(
             // Alone, or its place is somebody else's to decide.
             Without<ChildOf>,
             Without<Children>,
+            Without<Welded>,
         ),
     >,
 ) {
@@ -195,6 +211,7 @@ fn weld(world: &mut World) {
             waiting if waiting > RUSH => waiting,
             _ => 1,
         };
+        let started = std::time::Instant::now();
         for chunk in bench.order.drain(..due) {
             let pieces = bench.waiting.remove(&chunk).unwrap_or_default();
             let spent = world.resource_scope(|world, mut meshes: Mut<Assets<Mesh>>| {
@@ -206,11 +223,14 @@ fn weld(world: &mut World) {
                 bench.spent.push((OVERLAP, spent.pieces));
             }
         }
+        bench.worst = bench.worst.max(started.elapsed().as_secs_f32() * 1000.0);
         if bench.order.is_empty() {
             info!(
-                "weld: {} pieces of the town so far have become {} meshes",
-                bench.pieces, bench.welds
+                "weld: {} pieces of the town so far have become {} meshes, worst frame {:.1} ms",
+                bench.pieces, bench.welds, bench.worst
             );
+            // The next line is about the next arrivals, not about the start.
+            bench.worst = 0.0;
         }
     });
 }
@@ -327,6 +347,7 @@ fn weld_chunk(
             let mesh = meshes.add(mesh);
             let mut weld = world.spawn((
                 Name::new("Weld"),
+                Welded,
                 Mesh3d(mesh),
                 material,
                 Transform::from_translation(middle),
@@ -504,6 +525,20 @@ mod tests {
                 (min.min(at[0]), max.max(at[0]))
             });
         assert_eq!((min, max), (-5.5, 5.5));
+    }
+
+    /// A weld looks exactly like a piece, and once went round again as one.
+    #[test]
+    fn a_weld_is_not_taken_for_a_piece() {
+        let mut shop = workshop();
+        for x in [10.0, 20.0] {
+            let piece = shop.piece(x);
+            shop.app.world_mut().spawn(piece);
+        }
+        shop.app.update();
+        shop.app.update();
+        assert_eq!(shop.names(), 1);
+        assert!(shop.app.world().resource::<Bench>().order.is_empty());
     }
 
     /// The pieces may only go once there has been a frame with the weld in it.

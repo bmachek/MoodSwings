@@ -100,7 +100,7 @@ const EARTH = vec3(0.078, 0.062, 0.044);
 const GRIT = vec3(0.083, 0.075, 0.061);
 
 // The same lattice noise the road and the sky use. A third copy, deliberately:
-// see the note in `sky.wgsl` — a shared import has to be a loaded shader asset
+// see the note in `sky.wesl` — a shared import has to be a loaded shader asset
 // with its own ordering hazard, for eleven lines that have never changed.
 fn hash2(p: vec2<f32>) -> f32 {
     let h = dot(p, vec2(127.1, 311.7));

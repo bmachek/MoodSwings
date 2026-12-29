@@ -12,7 +12,7 @@
 // pattern, not weather. World space costs nothing extra here and the puddles
 // come out metres across, which is the size they actually are.
 //
-// This runs in both pipelines for the same reason `facade.wgsl` does: the road
+// This runs in both pipelines for the same reason `facade.wesl` does: the road
 // is opaque, so it shades through the g-buffer, and screen-space reflections
 // read that g-buffer. A puddle whose low roughness never reached the g-buffer
 // would reflect nothing at all, which is the entire point of it.

@@ -89,6 +89,19 @@ report that the checklist needs the new entry.
     seventy metres after five seconds of reading the menu. Flag any new force,
     impulse or velocity write outside the physics schedule that has no run
     condition on the pause; a `GameSet` gate is not one.
+11. **Most of the street is asleep, and a query does not see the sleeping.**
+    `world::doze` puts `Disabled` on far-off trimmings and car fittings. Flag a
+    system that despawns such things, or writes a state to them once, without
+    `Allow<Disabled>`; and a chunk-owned thing that can come loose without being
+    a non-static `RigidBody` or a `Breakaway`.
+12. **A streamed mesh with no component of ours on it stops existing.**
+    `world::weld` merges it away. Flag a spawner that keeps the `Entity` of such
+    a piece, or a system meant to move, repaint or find one by engine components
+    alone: the marker belongs in the spawn.
+13. **A shader that does not parse fails at run time, in a log line.** Nothing in
+    CI opens the `.wesl` files. On any shader change ask for a capture whose log
+    was searched for `failed to process shader`; look for a product beside a bare
+    `^`, which WESL refuses.
 
 Also: `figure::FigureAssets` is inserted by `pedestrian::setup` and read by the
 player spawn, and `mood::face::FaceAssets` by both — a Startup → PostStartup

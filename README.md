@@ -1873,8 +1873,8 @@ work over the `Mesh3d` entities the streamer keeps resident — visibility,
 extraction, batching — plus whatever the per-frame gameplay systems scan.
 
 So the lever is the number of entities and the number of per-frame passes over
-them, not any renderer setting. A future attempt should start by merging static
-per-chunk geometry rather than by turning shadows down.
+them, not any renderer setting — which is what `world::doze` and `world::weld`,
+further down, went on to pull.
 
 **Those entity counts are stale, and by a lot.** The same street framing
 counted again: **377,334** meshes at `--stream-radius 200`, **467,949** at 900,
@@ -1917,6 +1917,29 @@ good fifth at 72,600 awake, but it also put to sleep things that can be knocked
 loose, which then vanished when they were. Whole-frame time did not move at
 all there, being the rasteriser's. What it is worth on a real GPU, where the render world's own per-entity work comes on
 top, has **not** been measured.
+
+**What was left awake was still too much, and most of it never moves.**
+`world::weld` copies every piece that carries no component of the game's own,
+no collider and no family into one mesh per material and cell, once its chunk
+has arrived. 99,000 sills, gutters and pipes become 10,300 meshes. One release
+binary, interleaved with `--no-weld`, on Bevy 0.20 at the Altstadt framing
+(node 300, 15:00, low, 22 frames):
+
+| | meshes awake | asleep | main world, physics aside |
+|---|---|---|---|
+| `--no-weld` | 81,700 | 128,900 | 35.2 / 37.4 / 46.6 ms |
+| default | 51,100 | 70,800 | 26.3 / 26.9 / 26.1 ms |
+
+The same container and the same warning: a direction, not a figure. The whole
+frame there took between 2.2 and 2.8 seconds either way, being the rasteriser's.
+The start pays 300 to 400 ms once, on a frame nobody sees; a chunk walked into
+is welded on a frame of its own.
+
+What it gives up is instancing, which is why `doze` once turned it down. Counted
+rather than drawn: 2,100 mesh and material pairs were in view at that framing on
+high, and cells of 31 to 250 m, growing with the draw distance, leave about as
+many welds there. Cells of 32 m throughout would leave 11,300. The draw calls
+themselves, and what any of this does on Metal, have **not** been measured.
 
 **The minimap was paying for shadows.** Bevy builds the sun a full set of
 cascades per active camera, so a 320-pixel widget had the town drawn into four

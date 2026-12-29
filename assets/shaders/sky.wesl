@@ -10,7 +10,7 @@
 // So this draws a deck of cloud on the inside of a dome that follows the camera.
 // Not volumetric: one horizontal layer, hit by the view ray, with the noise
 // field sampled where the ray crosses it. That is the oldest trick there is for
-// this and it holds up for the same reason the interior mapping in `facade.wgsl`
+// this and it holds up for the same reason the interior mapping in `facade.wesl`
 // does — the thing being faked is a long way away, and parallax is all the eye
 // was going to get from it anyway.
 //

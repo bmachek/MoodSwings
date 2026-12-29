@@ -29,8 +29,8 @@
 //! * **Merging it, per building.** It gives up the instancing that makes a street
 //!   of identical window boxes one draw — which matters most on Metal, where
 //!   there is no multi-draw to win it back. Merged by the *block* it needs no
-//!   more draws than before, and `world::weld` does that now: it takes the
-//!   pieces away before they get here, and what is put to sleep is mostly welds.
+//!   more draws than before, and `world::weld` does that now, a few
+//!   frames after the pieces were filed here: what sleeps is mostly welds.
 //!
 //! What may be put to sleep is deliberately narrow. Nothing with a body or a
 //! collider, because a town must stay solid whether or not it is looked at;
@@ -132,8 +132,9 @@ impl Patch {
 /// Every patch, by the chunk that owns it.
 ///
 /// By chunk because a chunk is how these entities die: the streamer despawns
-/// all of one at a time, so a chunk leaving takes its patches along and no
-/// patch ever has to be combed for the dead.
+/// all of one at a time, so a chunk leaving takes its patches along.
+/// `world::weld` is the exception — it takes pieces away one by one, after they
+/// were filed — so a patch is combed for the dead when it turns over.
 #[derive(Resource, Default)]
 pub struct Patches(HashMap<IVec2, HashMap<(IVec2, usize), Patch>>);
 
@@ -232,6 +233,7 @@ fn settle(
     mut patches: ResMut<Patches>,
     active: Res<ActiveChunks>,
     cameras: Query<&GlobalTransform, With<CameraRig>>,
+    alive: Query<(), (With<VisibilityRange>, Allow<Disabled>)>,
     mut stood: Local<Option<Vec3>>,
     mut pending: Local<bool>,
 ) {
@@ -255,6 +257,9 @@ fn settle(
     for (&(_, class), patch) in patches.0.values_mut().flatten() {
         let was = patch.state;
         patch.state = was.next(patch.distance(from), REACHES[class]);
+        if was != patch.state {
+            patch.members.retain(|member| alive.contains(*member));
+        }
         match (was, patch.state) {
             // From drowsy too: a straggler makes a sleeping patch drowsy, and
             // what was in it before is still asleep.
