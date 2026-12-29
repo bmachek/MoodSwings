@@ -135,7 +135,7 @@ chapter's `paths:`.
 
 ## Architecture
 
-Bevy 0.19 app; `main.rs` installs `DefaultPlugins` then one plugin per top-level
+Bevy 0.20 app; `main.rs` installs `DefaultPlugins` then one plugin per top-level
 module. Physics is Avian 3D, input is leafwing-input-manager, the dev panel is
 bevy_egui, saves are RON.
 
@@ -216,7 +216,7 @@ stop respawning the same city.
 
 ### The traps
 
-Eleven things here have bitten more than once and none of them fail loudly:
+Twelve things here have bitten more than once and none of them fail loudly:
 
 - **The ground is only flat where the town is.** `world::terrain` displaces it,
   and about thirty spawners write a world y directly (`SIDEWALK_HEIGHT`,
@@ -318,6 +318,9 @@ Eleven things here have bitten more than once and none of them fail loudly:
   up, like the shutters, is fine. A chunk-owned thing that can walk off or be
   knocked off must be a non-static `RigidBody` or a `Breakaway`, which is how
   `doze` knows to leave it awake.
+- **A shader that does not parse fails at run time, in a log line.** Since Bevy
+  0.20 the shaders are WESL; clippy, the tests and CI never open them. Only a
+  capture does: look for `failed to process shader`, and at the picture.
 - **`figure::FigureAssets` is inserted by `pedestrian::setup` and read by the
   player spawn**, and `mood::face::FaceAssets` by both. The ordering is
   Startup → PostStartup and is silently load-bearing.
@@ -358,8 +361,8 @@ The asset root is resolved explicitly in `core::assets::root()` and handed to
 `AssetPlugin`, because Bevy's default resolves against the executable and
 `target/release/assets/` does not exist — the failure is silent.
 
-Custom shaders live in `assets/shaders/` (`facade.wgsl`, `road.wgsl`) behind
-`MaterialExtension`s. Uniform struct field order in Rust must match the WGSL
+Custom shaders live in `assets/shaders/` (`facade.wesl`, `road.wesl`) behind
+`MaterialExtension`s. Uniform struct field order in Rust must match the WESL
 declaration order.
 
 ## Conventions

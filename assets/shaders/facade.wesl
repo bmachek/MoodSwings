@@ -25,31 +25,29 @@
 // mean-normalisation, the relief basis and the room's axes below are each
 // subtle enough that two copies would drift.
 
-#import bevy_pbr::{
+import bevy_pbr::render::{
     pbr_types::PbrInput,
     pbr_functions::alpha_discard,
     pbr_functions::calculate_view,
     pbr_fragment::pbr_input_from_standard_material,
     mesh_view_bindings::view,
     mesh_functions::get_world_from_local,
-}
+};
 
-#ifdef PREPASS_PIPELINE
-#import bevy_pbr::{
-    prepass_io::{VertexOutput, FragmentOutput},
-    pbr_deferred_functions::deferred_output,
-}
-#else
-#import bevy_pbr::{
+@if(PREPASS_PIPELINE)
+import bevy_pbr::{
+    prepass::io::{VertexOutput, FragmentOutput},
+    deferred::functions::deferred_output,
+};
+@else
+import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
     pbr_functions::{apply_pbr_lighting, main_pass_post_lighting_processing},
     pbr_types::STANDARD_MATERIAL_FLAGS_UNLIT_BIT,
-}
-#endif
+};
 
-#ifdef VISIBILITY_RANGE_DITHER
-#import bevy_pbr::pbr_functions::visibility_range_dither;
-#endif
+@if(VISIBILITY_RANGE_DITHER)
+import bevy_pbr::render::pbr_functions::visibility_range_dither;
 
 // Field order is `world::facade::FacadeSettings`'s, and has to stay it: a
 // uniform is laid out by declaration order, and the two vectors lead because
@@ -72,16 +70,16 @@ struct FacadeSettings {
     swap: f32,
 }
 
-@group(#{MATERIAL_BIND_GROUP}) @binding(100) var<uniform> settings: FacadeSettings;
-@group(#{MATERIAL_BIND_GROUP}) @binding(101) var grain_color: texture_2d<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> settings: FacadeSettings;
+@group(constants::MATERIAL_BIND_GROUP) @binding(101) var grain_color: texture_2d<f32>;
 // The one sampler all five maps are read through. Metal allows sixteen in a
 // fragment stage and `StandardMaterial` has already spent most of them: one
 // each here took the pipeline to seventeen and it stopped being created.
-@group(#{MATERIAL_BIND_GROUP}) @binding(102) var grain_sampler: sampler;
-@group(#{MATERIAL_BIND_GROUP}) @binding(103) var grain_normal: texture_2d<f32>;
-@group(#{MATERIAL_BIND_GROUP}) @binding(105) var grain_rough: texture_2d<f32>;
-@group(#{MATERIAL_BIND_GROUP}) @binding(107) var grain_occlusion: texture_2d<f32>;
-@group(#{MATERIAL_BIND_GROUP}) @binding(109) var detail_map: texture_2d<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(102) var grain_sampler: sampler;
+@group(constants::MATERIAL_BIND_GROUP) @binding(103) var grain_normal: texture_2d<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(105) var grain_rough: texture_2d<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(107) var grain_occlusion: texture_2d<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(109) var detail_map: texture_2d<f32>;
 
 // Metres of wall covered by one repeat of the detail map. Must agree with
 // `world::texture::DETAIL_TILE`, which is where it is documented and where the
@@ -758,65 +756,71 @@ fn fragment(vertex_output: VertexOutput, @builtin(front_facing) is_front: bool) 
     // Halfway through a level-of-detail crossfade, drop this fragment or the
     // one from the other level, by a screen-space pattern. Without it a
     // building swaps detail in one frame and the whole street blinks.
-#ifdef VISIBILITY_RANGE_DITHER
+    @if(VISIBILITY_RANGE_DITHER)
     visibility_range_dither(in.position, in.visibility_range_dither);
-#endif
 
-#ifdef VERTEX_UVS
     // The reveal, before anything is sampled. Both of these take screen-space
     // derivatives, so both have to happen here in uniform control flow and off
     // the *original* UV — the offset one has the parallax gradient in it, which
     // would tell `face_axes` that a wall is a different size at the edge of
     // every window.
+    @if(VERTEX_UVS)
     let axes = face_axes(in.world_position.xyz, in.uv);
+    @if(VERTEX_UVS)
     let seen = meet(in.world_position.xyz, in.uv, in.world_normal, axes);
     // Everything below now samples the facade where the eye can actually see
     // it, rather than where the ray first touched the box.
+    @if(VERTEX_UVS)
     in.uv = in.uv + seen.offset;
     // The grain reads the same UV, so it slides into the reveal with the
     // picture rather than staying flat behind it.
+    @if(VERTEX_UVS)
     let face_uv = in.uv;
-#else
     // No UVs, no face to measure. A zero u axis is the signal `dress` falls
     // back to its old world-axis projection on, and nothing else can produce
     // one: `face_axes` returns unit vectors even where the system it solves is
     // degenerate.
+    @if(!VERTEX_UVS)
     let axes = Face(vec3(0.0), vec3(0.0));
+    @if(!VERTEX_UVS)
     let face_uv = vec2(0.0);
-#endif
 
     var pbr_input = pbr_input_from_standard_material(in, is_front);
-    pbr_input.material.base_color =
-        alpha_discard(pbr_input.material, pbr_input.material.base_color);
+    pbr_input.material.base_color = alpha_discard(
+        pbr_input.material.flags,
+        pbr_input.material.alpha_cutoff,
+        pbr_input.material.base_color,
+    );
 
     pbr_input = dress(pbr_input, axes, face_uv, in.instance_index);
-#ifdef VERTEX_UVS
-    pbr_input = glaze(pbr_input, in.uv, axes);
-    // A reveal is a hole, and the inside of a hole sees less sky than the wall
-    // around it. Only the wall is darkened: the glass has a room behind it that
-    // is already as dark as it should be, and dimming that twice would put the
-    // rooms out.
-    let sheltered = 1.0 - saturate(pbr_input.material.metallic * 2.0);
-    pbr_input.material.base_color = vec4(
-        pbr_input.material.base_color.rgb * (1.0 - seen.depth * sheltered * 0.42),
-        pbr_input.material.base_color.a,
-    );
-#endif
+    @if(VERTEX_UVS) {
+        pbr_input = glaze(pbr_input, in.uv, axes);
+        // A reveal is a hole, and the inside of a hole sees less sky than the wall
+        // around it. Only the wall is darkened: the glass has a room behind it that
+        // is already as dark as it should be, and dimming that twice would put the
+        // rooms out.
+        let sheltered = 1.0 - saturate(pbr_input.material.metallic * 2.0);
+        pbr_input.material.base_color = vec4(
+            pbr_input.material.base_color.rgb * (1.0 - seen.depth * sheltered * 0.42),
+            pbr_input.material.base_color.a,
+        );
+    }
 
-#ifdef PREPASS_PIPELINE
     // Write the grain into the g-buffer and let the deferred lighting pass
     // shade it. The relief survives, because the gbuffer stores `N` rather than
     // the geometric normal; so does the modulated colour.
+    @if(PREPASS_PIPELINE)
     let out = deferred_output(in, pbr_input);
-#else
+    @if(!PREPASS_PIPELINE)
     var out: FragmentOutput;
+    @if(!PREPASS_PIPELINE)
     if (pbr_input.material.flags & STANDARD_MATERIAL_FLAGS_UNLIT_BIT) == 0u {
         out.color = apply_pbr_lighting(pbr_input);
     } else {
         out.color = pbr_input.material.base_color;
     }
+    @if(!PREPASS_PIPELINE)
     out.color = main_pass_post_lighting_processing(pbr_input, out.color);
-#endif
 
     return out;
 }

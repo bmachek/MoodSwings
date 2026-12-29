@@ -23,7 +23,7 @@
 //! effect in the stack that makes the picture worse the better the geometry
 //! gets, and Phase 4 is entirely about the geometry getting better.
 
-use bevy::math::cubic_splines::LinearSpline;
+use bevy::curve::cubic_splines::LinearSpline;
 use bevy::post_process::auto_exposure::{
     AutoExposure, AutoExposureCompensationCurve, AutoExposureCompensationCurveError,
     AutoExposurePlugin,

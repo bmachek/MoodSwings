@@ -98,6 +98,15 @@ fn main() {
                 .set(AssetPlugin {
                     file_path: crate::core::assets::root().to_string_lossy().into_owned(),
                     ..default()
+                })
+                // A still waits for its shaders. Compiled in the background, a
+                // capture counts its frames off against a scene nothing can be
+                // drawn in yet — Bevy 0.20 takes long enough over it that the
+                // default framing came out black — and which materials made it
+                // in time would differ from one run to the next.
+                .set(bevy::render::RenderPlugin {
+                    synchronous_pipeline_compilation: crate::core::capture::is_capture_mode(),
+                    ..default()
                 }),
         )
         // Needed before `CorePlugin`, whose capture overrides may set it.

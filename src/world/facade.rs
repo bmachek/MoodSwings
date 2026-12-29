@@ -1,7 +1,7 @@
 //! The material buildings are drawn with.
 //!
 //! A [`StandardMaterial`] extended with one thing: a scanned wall grain sampled
-//! in world space rather than in the mesh's UV. See `assets/shaders/facade.wgsl`
+//! in world space rather than in the mesh's UV. See `assets/shaders/facade.wesl`
 //! for why — briefly, the painted facade texture has to cover a whole building
 //! face to place the windows, and at that coverage there is nowhere near enough
 //! resolution left for the material to read as concrete or brick.
@@ -24,7 +24,7 @@ use bevy::shader::{Shader, ShaderRef};
 use super::material::{MaterialLibrary, set};
 use super::texture::{FacadeClass, Pane};
 
-const SHADER: &str = "shaders/facade.wgsl";
+const SHADER: &str = "shaders/facade.wesl";
 
 /// Metres of wall covered by one repeat of the grain.
 ///
@@ -34,7 +34,7 @@ const SHADER: &str = "shaders/facade.wgsl";
 const GRAIN_TILE: f32 = 2.2;
 
 /// Field order is the shader's, not one chosen for reading: `assets/shaders/
-/// facade.wgsl` declares the same struct, and a uniform is laid out by
+/// facade.wesl` declares the same struct, and a uniform is laid out by
 /// declaration order under WGSL's alignment rules. The two vectors lead
 /// because they align to sixteen bytes and would otherwise each open a hole.
 #[derive(Clone, Copy, Debug, ShaderType, Reflect)]
@@ -129,7 +129,7 @@ impl MaterialExtension for FacadeGrain {
     }
 
     /// The same file. It branches on `PREPASS_PIPELINE` and writes a g-buffer
-    /// instead of a lit colour — the shape Bevy's own `pbr.wgsl` uses, and the
+    /// instead of a lit colour — the shape Bevy's own `pbr.wesl` uses, and the
     /// reason the grain is computed in one place rather than in two shaders
     /// that would have to be kept in step by hand.
     ///

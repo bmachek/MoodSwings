@@ -376,7 +376,7 @@ const CELL_REPEATS: f32 = 128.0;
 /// The whole ground used to be one quad per cell — one vertex every four
 /// hundred and forty-eight metres, four and a half of them across the entire
 /// town. That is not a coarse surface, it is a *plane*, and no amount of work
-/// in `ground.wgsl` puts a hollow or a horizon into a plane. It also meant the
+/// in `ground.wesl` puts a hollow or a horizon into a plane. It also meant the
 /// ground could not be displaced at all: there was nowhere to put the shape.
 ///
 /// The near ring is fourteen-metre quads, which samples the gentle field in
@@ -751,7 +751,7 @@ const ENVELOPE: f32 = 140.0;
 ///
 /// Red is the back land: the ground immediately behind a pavement, including
 /// the wedge at an oblique corner that no pavement covers. Green is the
-/// built-up envelope — anywhere a block interior could be. `ground.wgsl` reads
+/// built-up envelope — anywhere a block interior could be. `ground.wesl` reads
 /// both and shades the plain from them, which is the only way one material can
 /// draw a market square and a field two kilometres out and mean something
 /// different by each.
@@ -1086,7 +1086,7 @@ fn carriageway(
     // Set, tile, tint, asphalt ageing, relief coarseness, joint depth, how far
     // it has settled and how much it pots.
     let (set, tile, tint, wear, relief, joint, sag, pits) = match surface {
-        // Tarmac is the one surface the ageing in `road.wgsl` describes: it is
+        // Tarmac is the one surface the ageing in `road.wesl` describes: it is
         // poured, so it is patched and it cracks. It is also the finest, which
         // is why its relief is the one that has to lie down at a grazing angle
         // — and why it is the one surface here with no parallax. Its relief is

@@ -20,8 +20,8 @@ updates:
     groups:
       # Bevy and everything versioned against it. This is not tidiness: Bevy is
       # ~40 crates released together, and `avian3d`, `bevy_egui` and
-      # `leafwing-input-manager` each pin a Bevy minor — 0.7, 0.42 and 0.21 all
-      # mean "Bevy 0.19". Ungrouped, a Bevy point release arrives as forty pull
+      # `leafwing-input-manager` each pin a Bevy minor — 0.8, 0.43 and 0.22 all
+      # mean "Bevy 0.20". Ungrouped, a Bevy point release arrives as forty pull
       # requests that only compile together, and an `avian3d` minor arriving
       # alone is a build that does not link. One pull request, or none.
       bevy-ecosystem:
@@ -56,7 +56,7 @@ updates:
 
   # The dedicated server image, `Dockerfile.server` — matched because
   # Dependabot's filename test is an unanchored /dockerfile|containerfile/i,
-  # not an exact name. Its `rust:1.95-bookworm` must not drift ahead of the
+  # not an exact name. Its `rust:` tag must not drift ahead of the
   # `rust-version` in Cargo.toml on its own; CI's container job is what catches
   # that, and it runs on every pull request including these.
   - package-ecosystem: docker

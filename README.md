@@ -429,7 +429,7 @@ with light at dusk without a single extra light source.
 Facades get both. The painted texture holds what is *about* the building —
 where the windows are, which are lit, where the floor lines fall — and a
 scanned brick or concrete grain is sampled on top of it in **world space**,
-through `assets/shaders/facade.wgsl`. Sampling in world space rather than in
+through `assets/shaders/facade.wesl`. Sampling in world space rather than in
 the mesh's UV is what makes it work: the grain's scale belongs to the world, so
 a two-storey house and a forty-storey tower share one material. Anchoring it to
 the building instead would need a size bucket per material and take the city
@@ -455,14 +455,14 @@ off, so every house in the Altstadt had the same bald patches in a different
 colour. It has three now: sound, rubbed, and one in six still flaking. Its roofs
 are photographed Biberschwanz and its street trees have photographed bark.
 
-The setts take a second treatment on top (`trodden` in `road.wgsl`): dirt and
+The setts take a second treatment on top (`trodden` in `road.wesl`): dirt and
 wear at nine metres and at two, because one scan repeated every metre and a half
 down four hundred metres of street is a pattern whatever it is a scan of.
 
 ## The air
 
 Shadows here were navy, and three separate fills had been hung up over time to
-make up for it. The cause was one line in the engine. Bevy 0.19's `earth` medium
+make up for it. The cause was one line in the engine. Bevy's `earth` medium
 has the aerosol's scattering and absorption coefficients swapped against the
 model it follows: the haze *swallowed* nine tenths of the light it met. So the
 sky's environment map had no white in it, only Rayleigh blue, and that is what a

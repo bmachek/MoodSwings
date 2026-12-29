@@ -43,6 +43,6 @@ body:
     id: environment
     attributes:
       label: Machine
-      placeholder: "Ubuntu 24.04, no GPU, rustc 1.95.0, fresh clone"
+      placeholder: "Ubuntu 24.04, no GPU, rustc 1.97.1, fresh clone"
     validations:
       required: true

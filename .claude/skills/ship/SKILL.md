@@ -12,7 +12,7 @@ what changed and where:
 
 - `rust-verify` — fmt, clippy `-D warnings`, tests, and a build if linking could
   have changed.
-- `trap-reviewer` — the diff against all ten documented traps and the
+- `trap-reviewer` — the diff against all the documented traps and the
   load-bearing conventions.
 - `docs-steward` — `tools/check-docs.sh`, and whatever else the change owes:
   module table, flag table, `CREDITS.md`, a reversed decision's paragraph.

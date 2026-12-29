@@ -29,8 +29,8 @@
 // before it gets there. Real cloud does converge into haze down there, which is
 // the excuse, but the reason is aliasing.
 
-#import bevy_pbr::forward_io::VertexOutput
-#import bevy_pbr::mesh_view_bindings::view
+import bevy_pbr::render::forward_io::VertexOutput;
+import bevy_pbr::render::mesh_view_bindings::view;
 
 struct SkySettings {
     // Cloud lit by the sun, and cloud in its own shadow, both in the same
@@ -56,7 +56,7 @@ struct SkySettings {
     height: f32,
 }
 
-@group(#{MATERIAL_BIND_GROUP}) @binding(0) var<uniform> sky: SkySettings;
+@group(constants::MATERIAL_BIND_GROUP) @binding(0) var<uniform> sky: SkySettings;
 
 // Metres across one repeat of the cloud field.
 const SCALE: f32 = 2600.0;
@@ -83,8 +83,8 @@ const HORIZON: f32 = 0.115;
 // a signed integer and reinterpreted — the deck runs tens of kilometres either
 // side of the origin, so the coordinates are very much signed.
 fn hash2(cell: vec2<i32>) -> f32 {
-    var h = bitcast<u32>(cell.x) * 0x9E3779B1u
-        ^ bitcast<u32>(cell.y) * 0x85EBCA77u
+    var h = (bitcast<u32>(cell.x) * 0x9E3779B1u)
+        ^ (bitcast<u32>(cell.y) * 0x85EBCA77u)
         ^ 0xC2B2AE3Du;
     h ^= h >> 15u;
     h = h * 0x2545F491u;
