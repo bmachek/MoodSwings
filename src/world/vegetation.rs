@@ -276,6 +276,16 @@ impl Species {
             .fold(0.0f32, f32::max)
     }
 
+    /// Whether the crown is built of leaf cards rather than of carved balls.
+    ///
+    /// Everything that stands where somebody walks. The beech is the wood on
+    /// the hillside: four thousand crowns twelve metres across, none of them
+    /// ever nearer than the end of the last street, and at that range what a
+    /// crown is made of is a third of a pixel. It keeps its balls.
+    fn sprigged(self) -> bool {
+        !matches!(self, Species::Beech)
+    }
+
     /// Whether this crown is a stack rather than a cluster.
     ///
     /// The one thing that decides how much waist a crown may have between its
@@ -482,16 +492,34 @@ pub fn build_assets(
     meshes: &mut Assets<Mesh>,
     materials: &mut Assets<StandardMaterial>,
     images: &mut Assets<Image>,
+    library: &super::material::MaterialLibrary,
 ) -> FoliageKit {
-    let bark = materials.add(StandardMaterial {
-        base_color: Color::srgb(0.42, 0.38, 0.33),
-        base_color_texture: Some(images.add(super::texture::bark())),
-        normal_map_texture: Some(images.add(super::texture::bark_normal())),
-        perceptual_roughness: 0.94,
-        ..default()
-    });
+    let twice = Affine2::from_scale(Vec2::new(1.0, 2.0));
+    let bark = match library.get(super::material::set::BARK) {
+        Some(scanned) => {
+            // Once round a trunk and twice up it: a metre and a half by two,
+            // in a picture twice as tall as it is wide.
+            let mut bark = StandardMaterial {
+                uv_transform: twice,
+                ..default()
+            };
+            scanned.apply(&mut bark);
+            bark.base_color = Color::srgb(0.74, 0.70, 0.64);
+            bark
+        }
+        None => StandardMaterial {
+            base_color: Color::srgb(0.42, 0.38, 0.33),
+            base_color_texture: Some(images.add(super::texture::bark())),
+            normal_map_texture: Some(images.add(super::texture::bark_normal())),
+            perceptual_roughness: 0.94,
+            uv_transform: twice,
+            ..default()
+        },
+    };
+    let bark = materials.add(bark);
     let leaf_color = images.add(super::texture::foliage());
     let leaf_normal = images.add(super::texture::foliage_normal());
+    let sprig = images.add(super::texture::sprig());
 
     let mut trunk = Vec::with_capacity(Species::ALL.len());
     let mut crown = Vec::with_capacity(Species::ALL.len());
@@ -508,16 +536,35 @@ pub fn build_assets(
             bark.clone(),
         ));
 
-        crown.push((
-            meshes.add(super::buildings::with_tangents(crown_mesh(species))),
-            materials.add(leaves(
-                species.foliage(),
-                &leaf_color,
-                &leaf_normal,
-                LEAF_TILE,
-            )),
-            clear,
-        ));
+        crown.push(if species.sprigged() {
+            (
+                meshes.add(sprigs(species)),
+                materials.add(StandardMaterial {
+                    // No relief: a card's normals are the crown's and not its
+                    // own, and a normal map would be tilting them about an
+                    // axis they do not have.
+                    normal_map_texture: None,
+                    // Still drawn from both sides — `leaves` turns the culling
+                    // off — but not *lit* as two: that flips the normal on
+                    // whichever cards happen to face away, which is half of
+                    // them, and undoes the one thing holding the crown together.
+                    double_sided: false,
+                    ..leaves(species.foliage(), &sprig, &leaf_normal, 1.0)
+                }),
+                clear,
+            )
+        } else {
+            (
+                meshes.add(super::buildings::with_tangents(crown_mesh(species))),
+                materials.add(leaves(
+                    species.foliage(),
+                    &leaf_color,
+                    &leaf_normal,
+                    LEAF_TILE,
+                )),
+                clear,
+            )
+        });
     }
 
     FoliageKit {
@@ -597,30 +644,32 @@ const _: () = assert!(
 
 /// A tapered limb between two points: the one primitive a tree is made of.
 ///
-/// Two stacked cylinders rather than one, because a branch that does not get
-/// thinner is a pipe. Bevy has no frustum in its shape kit and one is not worth
-/// hand-rolling when the taper can be had by stacking two prisms of the same
-/// `sides`.
+/// It was two cylinders, one stood in the other, because a branch that does not
+/// get thinner is a pipe and Bevy has no frustum in its shape kit. That left a
+/// step half way up every trunk in town, at eye height, and with real bark on
+/// it the step was the first thing one saw. A frustum is one cylinder with its
+/// rings pulled in.
 fn limb(from: Vec3, to: Vec3, radius: f32, sides: u32) -> Mesh {
+    /// How thick the far end still is.
+    const TAPER: f32 = 0.6;
     let axis = to - from;
     let length = axis.length().max(1e-3);
-    let along = axis / length;
-    let turn = Quat::from_rotation_arc(Vec3::Y, along);
 
-    let piece = |at: f32, span: f32, radius: f32| {
-        Cylinder::new(radius, length * span)
-            .mesh()
-            .resolution(sides)
-            .build()
-            .rotated_by(turn)
-            .translated_by(from + axis * (at + span * 0.5))
-    };
-
-    let mut mesh = piece(0.0, 0.55, radius);
-    if let Err(error) = mesh.merge(&piece(0.5, 0.5, radius * 0.6)) {
-        warn!("a branch came out in one piece: {error}");
+    let mut mesh = Cylinder::new(radius, length)
+        .mesh()
+        .resolution(sides)
+        .build();
+    if let Some(bevy::mesh::VertexAttributeValues::Float32x3(positions)) =
+        mesh.attribute_mut(Mesh::ATTRIBUTE_POSITION)
+    {
+        for position in positions {
+            let thick = 1.0 + (TAPER - 1.0) * (position[1] / length + 0.5);
+            position[0] *= thick;
+            position[2] *= thick;
+        }
     }
-    mesh
+    mesh.rotated_by(Quat::from_rotation_arc(Vec3::Y, axis / length))
+        .translated_by(from + axis * 0.5)
 }
 
 /// Trunk and boughs, as one mesh.
@@ -701,9 +750,124 @@ const CROWN_FINEST: f32 = 8.7;
 /// which is two and a half samples per ripple and the least that makes the
 /// shape the amplitude was tuned for.
 ///
-/// 140 triangles a blob: 560 more on a cherry, 840 on a plane. Paid for by
-/// `RANGE`.
+/// Only the beeches of the hillside woods are still balls — see
+/// [`Species::sprigged`] — so this is a number about a skyline now.
 const CROWN_SUBDIVISIONS: u32 = 3;
+
+/// The shells of cards a blob is dressed in: how far out they sit and how many
+/// of them there are per square metre of the sphere they sit on, and how much
+/// of the daylight reaches them.
+///
+/// Three, from the inside out. The inner one is what you see through the gaps
+/// in the outer, and it is there to be dark: a crown is lit from outside and
+/// shades itself, and with every leaf in it equally bright it reads as a cloud
+/// of confetti however well the confetti is drawn.
+const SHELLS: [(f32, f32, f32); 3] = [(0.42, 2.6, 0.52), (0.68, 2.0, 0.76), (0.86, 2.0, 1.0)];
+
+/// A card's half side, against its blob's radius and at most.
+///
+/// Capped in metres because the sprig on it is drawn at one size: stretched
+/// over a bigger blob it would grow bigger leaves rather than more of them.
+const CARD: f32 = 0.46;
+const CARD_MOST: f32 = 0.70;
+
+/// A crown made of leaves: crossed cards of [`super::texture::sprig`].
+///
+/// The balls this replaces were the loudest thing in the street. The texture on
+/// them had holes, the outline had lumps, and it was still a green boulder,
+/// because every leaf on it lay flat in one surface. Here the leaves lie in a
+/// few hundred small ones at all angles, and the outline is wherever the last
+/// leaf happens to be. It is also fewer triangles: a plane was 1280 and is
+/// about eight hundred.
+///
+/// The normals are the trick that makes it hold together, and they are not the
+/// cards' own. Lit as the flat squares they are, neighbouring cards come out
+/// white and black and the crown is a heap of paper. Pointed out from the
+/// middle of the tree instead, the whole crown shades as the one soft mass it
+/// is, and only the leaves give away that it is anything else.
+///
+/// No RNG: placed by the golden angle and turned by a hash, so it is the same
+/// tree at every start without joining the determinism scheme.
+fn sprigs(species: Species) -> Mesh {
+    use super::texture::hash01;
+
+    let blobs = species.crown();
+    let middle = blobs.iter().map(|(centre, _)| *centre).sum::<Vec3>() / blobs.len() as f32;
+    let top = blobs
+        .iter()
+        .map(|(centre, radius)| centre.y + radius)
+        .fold(f32::MIN, f32::max);
+    let bottom = blobs
+        .iter()
+        .map(|(centre, radius)| centre.y - radius)
+        .fold(f32::MAX, f32::min);
+
+    let (mut positions, mut normals, mut uvs, mut colours, mut indices) =
+        (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    let mut serial = 0u32;
+    for &(centre, radius) in blobs {
+        let half = (radius * CARD).min(CARD_MOST);
+        for (out, density, light) in SHELLS {
+            let shell = radius * out;
+            let area = 4.0 * std::f32::consts::PI * shell * shell;
+            let count = ((area * density / (half * half * 4.0)) as u32).max(6);
+            for i in 0..count {
+                serial += 1;
+                let roll = |salt: u32| hash01(serial, salt, 0x1EAF);
+                let up = 1.0 - 2.0 * (i as f32 + 0.5) / count as f32;
+                let around = i as f32 * 2.399_963 + radius * 7.0;
+                let ring = (1.0 - up * up).max(0.0).sqrt();
+                let direction = Vec3::new(ring * around.cos(), up, ring * around.sin());
+                let at = centre + direction * shell;
+
+                // Anywhere between lying on the crown and standing on end in
+                // it. Flat alone is a ball again; on end alone is a hedgehog.
+                let lie = Quat::from_rotation_arc(Vec3::Z, direction);
+                let tip = Quat::from_euler(
+                    EulerRot::ZXY,
+                    roll(1) * std::f32::consts::TAU,
+                    (roll(2) - 0.5) * 2.0,
+                    (roll(3) - 0.5) * 2.0,
+                );
+                let turn = lie * tip;
+
+                // The sky is above: the underside of a crown is the dark side
+                // of it at any hour.
+                let raised = ((at.y - bottom) / (top - bottom)).clamp(0.0, 1.0);
+                let shade = light * (0.66 + 0.34 * raised) * (0.90 + 0.20 * roll(4));
+
+                let base = positions.len() as u32;
+                for (x, y) in [(-1.0f32, -1.0f32), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
+                    let mut corner = at + turn * Vec3::new(x, y, 0.0) * half;
+                    // Held inside the size the crown is planted by. A card on
+                    // end reaches further than the ball it stands on, and
+                    // `reach` promised a wall that it would not.
+                    let off = corner - centre;
+                    let most = radius * (1.0 + CROWN_LUMP);
+                    if off.length() > most {
+                        corner = centre + off.normalize() * most;
+                    }
+                    positions.push(corner.to_array());
+                    let away = (corner - middle).normalize_or(Vec3::Y);
+                    normals.push((away + direction * 0.6).normalize_or(Vec3::Y).to_array());
+                    uvs.push([x * 0.5 + 0.5, 0.5 - y * 0.5]);
+                    colours.push([shade, shade, shade, 1.0]);
+                }
+                indices.extend([base, base + 1, base + 2, base, base + 2, base + 3]);
+            }
+        }
+    }
+
+    Mesh::new(
+        bevy::mesh::PrimitiveTopology::TriangleList,
+        bevy::asset::RenderAssetUsages::default(),
+    )
+    .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, positions)
+    .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals)
+    .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, uvs)
+    .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, colours)
+    .with_inserted_indices(bevy::mesh::Indices::U32(indices))
+}
 
 /// Merges a species' blobs into one mesh.
 fn crown_mesh(species: Species) -> Mesh {
@@ -1335,6 +1499,37 @@ pub(crate) fn inside(ring: &[Vec2], at: Vec2, margin: f32) -> bool {
 mod tests {
     use super::*;
     use rand::SeedableRng;
+
+    /// `reach` is what a street tree is fitted to its wall by, and it speaks for
+    /// balls. The cards have to keep the promise it makes — and to go on being
+    /// cheaper than what they replaced, which is half of why they are here.
+    #[test]
+    fn a_crown_of_leaves_stays_inside_the_ball_it_was_planted_as() {
+        for species in Species::ALL.into_iter().filter(|it| it.sprigged()) {
+            let mesh = sprigs(species);
+            let positions = mesh
+                .attribute(Mesh::ATTRIBUTE_POSITION)
+                .and_then(|it| it.as_float3())
+                .unwrap();
+            for at in positions {
+                let at = Vec3::from(*at);
+                for turn in 0..16 {
+                    let around = turn as f32 / 16.0 * std::f32::consts::TAU;
+                    let dir = Vec2::new(around.cos(), around.sin());
+                    assert!(
+                        at.xz().dot(dir) <= species.reach(dir) + 1e-3,
+                        "a {species:?} reaches out of its own crown at {at}"
+                    );
+                }
+            }
+            let cards = positions.len() / 2;
+            let balls = species.crown().len() * 320;
+            assert!(
+                cards <= balls,
+                "a {species:?} went from {balls} triangles to {cards}"
+            );
+        }
+    }
 
     #[test]
     fn every_species_has_a_trunk_to_hang_its_crown_on() {

@@ -855,12 +855,40 @@ pub fn lap(bucket: usize) -> Vec2 {
     Vec2::new(UP_BUCKETS[u], ALONG_BUCKETS[v])
 }
 
+/// The same for the scanned tiles: twenty across the picture and eleven courses
+/// up it, at fourteen centimetres and seventeen.
+const SCAN_GRAIN: Vec2 = Vec2::new(1.9, 2.9);
+
 /// The clay, at every bucket and every age — [`BUCKETS`] × [`AGES`] handles,
 /// indexed `bucket * AGES + age`.
 pub fn build_tiles(
     materials: &mut Assets<StandardMaterial>,
     images: &mut Assets<Image>,
+    library: &super::material::MaterialLibrary,
 ) -> Vec<Handle<StandardMaterial>> {
+    if let Some(scanned) = library.get(super::material::set::TILES) {
+        // Tints over a photograph rather than paints, so nearly white: new, a
+        // generation of soot, and the green-grey of the one with moss on it.
+        let ages = [
+            Color::srgb(1.0, 0.97, 0.93),
+            Color::srgb(0.86, 0.82, 0.80),
+            Color::srgb(0.66, 0.72, 0.66),
+        ];
+        return (0..BUCKETS)
+            .flat_map(|bucket| ages.map(|age| (bucket, age)))
+            .map(|(bucket, age)| {
+                let mut material = StandardMaterial {
+                    uv_transform: Affine2::from_scale(lap(bucket) * GRAIN / SCAN_GRAIN),
+                    double_sided: true,
+                    cull_mode: None,
+                    ..default()
+                };
+                scanned.apply(&mut material);
+                material.base_color = age;
+                materials.add(material)
+            })
+            .collect();
+    }
     let clay = images.add(texture::tiles());
     let relief = images.add(texture::tiles_normal());
     // Occlusion in red, roughness in green, off the same height field as the

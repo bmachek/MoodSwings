@@ -168,6 +168,14 @@ struct CaptureProgress {
     /// the slow frames get — a mean hides exactly the stutter that is worth
     /// knowing about.
     frame_times: Vec<f32>,
+    /// How long the main world took over each of those frames, from `First` to
+    /// `Last`. See [`note_the_start`].
+    world_times: Vec<f32>,
+    began: Option<std::time::Instant>,
+    /// When this frame's catching up of the fixed clock started, and then how
+    /// long it took, in milliseconds.
+    stepping: Option<std::time::Instant>,
+    stepped: f32,
 }
 
 /// True when the process was launched to take a screenshot. Used to strip the
@@ -286,6 +294,10 @@ impl Plugin for CapturePlugin {
                 filmed: 0,
                 writing: Arc::new(AtomicBool::new(false)),
                 frame_times: Vec::new(),
+                world_times: Vec::new(),
+                began: None,
+                stepping: None,
+                stepped: 0.0,
             })
             .add_systems(PreStartup, apply_capture_overrides)
             .add_systems(PostStartup, retarget_camera_offscreen)
@@ -296,6 +308,14 @@ impl Plugin for CapturePlugin {
             .add_systems(
                 FixedUpdate,
                 autodrive.before(crate::vehicle::controller::drive_vehicles),
+            )
+            .add_systems(First, note_the_start)
+            .add_systems(
+                RunFixedMainLoop,
+                (
+                    note_the_steps.in_set(RunFixedMainLoopSystems::BeforeFixedMainLoop),
+                    count_the_steps.in_set(RunFixedMainLoopSystems::AfterFixedMainLoop),
+                ),
             )
             .add_systems(Last, drive_capture);
     }
@@ -403,6 +423,127 @@ fn retarget_camera_offscreen(
     commands.insert_resource(CaptureTarget(handle));
 }
 
+/// Stamps the start of a frame, for the half of it that is not the renderer's.
+///
+/// The frame time alone cannot say which half moved, and on the software
+/// rasteriser a container has it is all renderer: three seconds a frame, with
+/// the simulation and the visibility checks lost in the noise of it. This is the
+/// part of the frame that every entity in the town is paid for in, it is spent
+/// on the CPU whichever GPU is present, and so it is the one figure an
+/// entity-count change can honestly be judged by from anywhere.
+fn note_the_start(mut progress: ResMut<CaptureProgress>) {
+    progress.began = Some(std::time::Instant::now());
+}
+
+/// The physics, kept out of that figure.
+///
+/// The fixed clock catches up on however long the last frame took, so on a
+/// machine that draws one frame a second the main world is mostly sixteen
+/// physics steps in a row — a cost that is about the slowness of the *picture*
+/// and would drown what this is trying to measure.
+fn note_the_steps(mut progress: ResMut<CaptureProgress>) {
+    progress.stepping = Some(std::time::Instant::now());
+}
+
+fn count_the_steps(mut progress: ResMut<CaptureProgress>) {
+    if let Some(began) = progress.stepping.take() {
+        progress.stepped = began.elapsed().as_secs_f32() * 1000.0;
+    }
+}
+
+/// Who owns the meshes, by the nearest name above each of them.
+///
+/// The frame here is bound by the number of `Mesh3d` entities and not by any
+/// renderer setting — README, "Where the frame actually goes" — so the figure
+/// worth having is not how many there are but *whose* they are. `ChunkOf` alone
+/// cannot say: it sits on the root the streamer spawned and not on that root's
+/// children, so a wheel, a window box and a pedestrian's shoe all used to count
+/// as "resident regardless". This walks up to the root before it decides.
+#[derive(bevy::ecs::system::SystemParam)]
+struct Census<'w, 's> {
+    meshes: Query<
+        'w,
+        's,
+        (
+            Entity,
+            &'static Mesh3d,
+            Option<&'static ViewVisibility>,
+            Option<&'static bevy::camera::visibility::VisibilityRange>,
+        ),
+    >,
+    shapes: Res<'w, Assets<Mesh>>,
+    asleep: Query<'w, 's, (), (With<Mesh3d>, With<bevy::ecs::entity_disabling::Disabled>)>,
+    parents: Query<'w, 's, &'static ChildOf>,
+    names: Query<'w, 's, &'static Name>,
+    chunked: Query<'w, 's, (), With<crate::world::buildings::ChunkOf>>,
+}
+
+impl Census<'_, '_> {
+    /// One line per owner, the largest first: total, drawn this frame, name.
+    fn report(&self) -> String {
+        // How many owners are worth a line. Past the first couple of dozen the
+        // tail is single statues.
+        const LINES: usize = 48;
+
+        let mut owners: std::collections::HashMap<String, (usize, usize)> = Default::default();
+        let (mut total, mut drawn, mut streamed) = (0usize, 0usize, 0usize);
+        for (entity, mesh, seen, range) in &self.meshes {
+            let mut name = self.names.get(entity).ok();
+            let mut chunked = self.chunked.contains(entity);
+            for ancestor in self.parents.iter_ancestors(entity) {
+                name = name.or_else(|| self.names.get(ancestor).ok());
+                chunked |= self.chunked.contains(ancestor);
+            }
+            let seen = seen.is_some_and(|seen| seen.get()) as usize;
+            total += 1;
+            drawn += seen;
+            streamed += chunked as usize;
+            // Most of the street has no name, and does not need one to be told
+            // apart: how many vertices it has and how far it is drawn is as
+            // good as a signature, because every spawner has its own of both.
+            let shape = match name {
+                Some(_) => String::new(),
+                None => format!(
+                    "{} verts to {} m",
+                    self.shapes
+                        .get(mesh)
+                        .map_or("?".into(), |mesh| mesh.count_vertices().to_string()),
+                    range.map_or("any".into(), |range| format!("{:.0}", range.end_margin.end)),
+                ),
+            };
+            let owner = owner_label(name.map_or(shape.as_str(), Name::as_str), chunked);
+            let entry = owners.entry(owner).or_default();
+            entry.0 += 1;
+            entry.1 += seen;
+        }
+
+        let mut owners: Vec<_> = owners.into_iter().collect();
+        // By count and then by name, so two runs of one scene print one order.
+        owners.sort_by(|a, b| b.1.0.cmp(&a.1.0).then_with(|| a.0.cmp(&b.0)));
+        let mut out = format!(
+            "mesh census: {total} meshes awake and {} asleep, {drawn} in view, \
+             {streamed} under a chunk, {} not",
+            self.asleep.iter().count(),
+            total - streamed
+        );
+        for (owner, (count, seen)) in owners.into_iter().take(LINES) {
+            out.push_str(&format!("\n  {count:>7} {seen:>7}  {owner}"));
+        }
+        out
+    }
+}
+
+/// The census line an entity belongs on.
+///
+/// A trailing number is an instance ("Street Light 12") and not a kind, so it
+/// comes off; the residency goes on, because the same thing under a chunk and
+/// outside one is two different problems.
+fn owner_label(name: &str, chunked: bool) -> String {
+    let kind = name.trim_end_matches(|c: char| c.is_ascii_digit() || c == ' ' || c == '#');
+    let kind = if kind.is_empty() { "<unnamed>" } else { kind };
+    format!("{kind} [{}]", if chunked { "chunk" } else { "resident" })
+}
+
 fn drive_capture(
     mut commands: Commands,
     request: Res<CaptureRequest>,
@@ -411,17 +552,9 @@ fn drive_capture(
     time: Res<Time<Real>>,
     mut exit: MessageWriter<AppExit>,
     drawables: Query<(), With<Mesh3d>>,
-    // Split the same count by whether the streamer owns the entity. README's
-    // frame section records 377,334 meshes at `--stream-radius 200` and
-    // 467,949 at 900 and says outright that it cannot explain the first
-    // number — but the two together already answer it, because resident chunks
-    // go as `π(r + 176.8)² / 62500`: 7.1 against 58.3. Fit a line through the
-    // pair and about 365,000 of those meshes do not depend on the radius at
-    // all. That is a claim from two data points and a bit of geometry; this is
-    // the reading that settles it, and it costs one query and a comma.
-    streamed: Query<(), (With<Mesh3d>, With<crate::world::buildings::ChunkOf>)>,
     cameras: Query<&Transform, With<CameraRig>>,
     subjects: Query<&Transform, With<Player>>,
+    census: Census,
 ) {
     progress.frame += 1;
     if request.fps_log && !progress.triggered {
@@ -431,6 +564,10 @@ fn drive_capture(
         // it saturates on precisely the slow frames a budget is decided by, and
         // reports them all as an identical 250.00 ms.
         progress.frame_times.push(time.delta_secs() * 1000.0);
+        if let Some(began) = progress.began {
+            let spent = began.elapsed().as_secs_f32() * 1000.0 - progress.stepped;
+            progress.world_times.push(spent);
+        }
     }
 
     // A filmed run writes frames for as long as it lasts and never takes the
@@ -471,7 +608,12 @@ fn drive_capture(
         progress.triggered = true;
 
         if request.fps_log {
-            info!("{}", frame_time_summary(&progress.frame_times));
+            info!("frame times {}", frame_time_summary(&progress.frame_times));
+            info!(
+                "main world without physics {}",
+                frame_time_summary(&progress.world_times)
+            );
+            info!("{}", census.report());
         }
 
         // Logged so a blank image can be told apart from an empty scene.
@@ -484,12 +626,7 @@ fn drive_capture(
             .map(|t| format!("{:?}", t.translation))
             .unwrap_or_else(|_| "<none>".into());
         let meshes = drawables.iter().count();
-        let streamed = streamed.iter().count();
-        info!(
-            "capturing: {meshes} meshes ({streamed} streamed, {} resident regardless), \
-             camera at {camera}, player at {player}",
-            meshes - streamed,
-        );
+        info!("capturing: {meshes} meshes, camera at {camera}, player at {player}");
 
         let flag = progress.saved.clone();
         commands
@@ -868,7 +1005,7 @@ fn frame_time_summary(samples: &[f32]) -> String {
     // samples is arithmetic rather than evidence. Say so instead.
     const MIN_SAMPLES: usize = 8;
     if samples.len() < MIN_SAMPLES {
-        return "frame times: too few frames to report".into();
+        return "over too few frames to report".into();
     }
 
     let mut sorted: Vec<f32> = samples[samples.len() / 4..].to_vec();
@@ -882,7 +1019,7 @@ fn frame_time_summary(samples: &[f32]) -> String {
     let p95 = at(0.95);
     let worst = sorted[sorted.len() - 1];
     format!(
-        "frame times over {} frames: median {median:.2} ms ({:.0} fps), p95 {p95:.2} ms, worst {worst:.2} ms",
+        "over {} frames: median {median:.2} ms ({:.0} fps), p95 {p95:.2} ms, worst {worst:.2} ms",
         sorted.len(),
         1000.0 / median.max(f32::EPSILON),
     )
@@ -891,6 +1028,19 @@ fn frame_time_summary(samples: &[f32]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_census_counts_kinds_rather_than_instances() {
+        assert_eq!(
+            owner_label("Street Light 12", false),
+            "Street Light [resident]"
+        );
+        assert_eq!(owner_label("42", true), "<unnamed> [chunk]");
+        assert_eq!(
+            owner_label("24 verts to 85 m", true),
+            "24 verts to 85 m [chunk]"
+        );
+    }
 
     #[test]
     fn the_opening_frames_are_left_out_of_the_summary() {

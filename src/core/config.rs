@@ -205,12 +205,13 @@ impl CityStyle {
     /// list, and wrong in a way that survives any amount of recolouring: a
     /// Landshut Bürgerhaus is lime render over rubble, laid on flat and
     /// painted, and no tint on a brick photograph will read as that. What
-    /// makes those streets look like themselves is that the wall has *no*
-    /// grain and the colour is doing all of the work.
+    /// makes those streets look like themselves is that the wall has next to
+    /// no grain and the colour is doing all of the work.
     ///
-    /// The scanned plaster set is optional like every other one; a clone that
-    /// has not run the fetch gets the painted facade with nothing over it,
-    /// which is if anything closer still.
+    /// Which plaster goes where is `world::facade`'s business; the scans are
+    /// optional like every other one, and a clone that has not run the fetch
+    /// gets the painted facade with nothing over it, which is if anything
+    /// closer still.
     pub fn rendered(self) -> bool {
         matches!(self, Self::Landshuepf | Self::Minga | Self::Paree)
     }

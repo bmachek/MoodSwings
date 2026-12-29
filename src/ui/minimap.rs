@@ -12,6 +12,7 @@
 use bevy::asset::RenderAssetUsages;
 use bevy::camera::{ImageRenderTarget, RenderTarget, ScalingMode};
 use bevy::image::Image;
+use bevy::light::{Cascades, SimulationLightSystems};
 use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat, TextureUsages};
 
@@ -43,10 +44,17 @@ pub struct MinimapPlugin;
 
 impl Plugin for MinimapPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, spawn_minimap_camera).add_systems(
-            Update,
-            (track_player, rest_while_paused).in_set(GameSet::Ui),
-        );
+        app.add_systems(Startup, spawn_minimap_camera)
+            .add_systems(
+                Update,
+                (track_player, rest_while_paused).in_set(GameSet::Ui),
+            )
+            .add_systems(
+                PostUpdate,
+                draw_without_shadows
+                    .after(SimulationLightSystems::UpdateDirectionalLightCascades)
+                    .before(SimulationLightSystems::UpdateLightFrusta),
+            );
     }
 }
 
@@ -103,6 +111,33 @@ fn spawn_minimap_camera(mut commands: Commands, mut images: ResMut<Assets<Image>
     ));
 
     commands.insert_resource(MinimapImage(handle));
+}
+
+/// Takes the sun's shadow maps away from the map.
+///
+/// Bevy builds every shadow-casting directional light a full set of cascades
+/// per active *camera*, not per window or per scene, and nothing on a camera
+/// says otherwise. So a widget 320 pixels across was having the whole town
+/// rendered into four more shadow maps for it every frame — at High that is
+/// four at 4096 squared, sixty-seven million texels, exactly as many as the
+/// view it sits in the corner of. The map is better without them besides: what
+/// it is for is telling a street from a roof, and a black wedge across both is
+/// not a landmark.
+///
+/// Emptied rather than removed. `prepare_lights` looks the view up in this map
+/// and unwraps, so a missing entry is a panic in the render world; an empty one
+/// is a light with no cascades, which the shader reads as lit.
+fn draw_without_shadows(
+    map: Query<Entity, With<MinimapCamera>>,
+    mut suns: Query<&mut Cascades, With<DirectionalLight>>,
+) {
+    for mut cascades in &mut suns {
+        for camera in &map {
+            if let Some(cascades) = cascades.cascades.get_mut(&camera) {
+                cascades.clear();
+            }
+        }
+    }
 }
 
 /// Stops drawing the map while the world is not moving.

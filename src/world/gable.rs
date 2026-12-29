@@ -178,6 +178,7 @@ pub fn build_assets(
     meshes: &mut Assets<Mesh>,
     materials: &mut Assets<StandardMaterial>,
     images: &mut Assets<Image>,
+    library: &super::material::MaterialLibrary,
 ) -> GableKit {
     GableKit {
         // With tangents, and that is not decoration: Bevy applies a normal map
@@ -218,7 +219,7 @@ pub fn build_assets(
             reflectance: 0.6,
             ..default()
         }),
-        tile: roof::build_tiles(materials, images),
+        tile: roof::build_tiles(materials, images, library),
         cap: materials.add(StandardMaterial {
             // The stone coping along the top of every step, which is what
             // stops the steps reading as a staircase made of the wall.

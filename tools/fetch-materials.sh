@@ -45,6 +45,10 @@ MATERIALS=(
     Bricks104         # facades
     Bricks075A        # facades
     PaintedPlaster006 # facades
+    PaintedPlaster017 # facades: smooth render, hairline cracks
+    Plaster001        # facades: rubbed render, mottled
+    RoofingTiles014A  # pitched roofs: Biberschwanz
+    Bark001           # street trees
     Gravel023         # flat roofs
     Grass005          # parks
 )

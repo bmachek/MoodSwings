@@ -344,7 +344,8 @@ afforded.
 | `--frames N` | Frames to render before capturing |
 | `--quality Q` | Renderer tier: `low`, `medium`, `high`, `ultra`, `photo` |
 | `--mood F` | Hold every face in the city at this mood, −1 to 1 |
-| `--fps-log` | Log median, p95 and worst frame time alongside the shot |
+| `--fps-log` | Log median, p95 and worst frame time alongside the shot, the main world's share of it, and a census of what the meshes are |
+| `--no-doze` | Keep every far-off trimming awake — the A/B for `world::doze` |
 | `--city S` | Build this `CityStyle` instead of the persisted one (`landshuepf`, `newdork`, …) |
 | `--film DIR` | Write a numbered frame into `DIR` instead of one still — see below |
 | `--film-every N` / `--film-frames N` | How often to write, and how many |
@@ -402,8 +403,8 @@ named in `CREDITS.md`. `CONTRIBUTING.md` is how to build, test and send a patch.
 
 ## Textures
 
-Surfaces come from photogrammetry: `tools/fetch-materials.sh` pulls ten scanned
-PBR sets from [ambientCG](https://ambientcg.com), all released under CC0, into
+Surfaces come from photogrammetry: `tools/fetch-materials.sh` pulls fifteen
+scanned PBR sets from [ambientCG](https://ambientcg.com), all released under CC0, into
 `assets/materials/`. `world::material` loads them — colour through sRGB, the
 rest linear — builds each one a mip chain on the CPU, because Bevy has no
 runtime mip generator and a 2K texture tiled across a road without one does not
@@ -447,6 +448,27 @@ city stands on the street grid, so the dominant axis of the normal *is* the
 plane the wall lies in — there is no diagonal face for a triplanar blend's
 seams to show up on. Glass is masked out by metalness, which the facade's own
 surface map already carries.
+
+A rendered town is the exception, and it had the opposite problem. Landshüpf is
+all plaster, and all of its plaster was one scan — the one with the paint coming
+off, so every house in the Altstadt had the same bald patches in a different
+colour. It has three now: sound, rubbed, and one in six still flaking. Its roofs
+are photographed Biberschwanz and its street trees have photographed bark.
+
+The setts take a second treatment on top (`trodden` in `road.wgsl`): dirt and
+wear at nine metres and at two, because one scan repeated every metre and a half
+down four hundred metres of street is a pattern whatever it is a scan of.
+
+## The air
+
+Shadows here were navy, and three separate fills had been hung up over time to
+make up for it. The cause was one line in the engine. Bevy 0.19's `earth` medium
+has the aerosol's scattering and absorption coefficients swapped against the
+model it follows: the haze *swallowed* nine tenths of the light it met. So the
+sky's environment map had no white in it, only Rayleigh blue, and that is what a
+shadow is lit by. `render::air` puts them the right way round — and only while
+they are wrong — and then puts as much haze in as a river valley has. The road
+in the shade of a house went from (19, 41, 58) to (41, 51, 61).
 
 ## People
 
@@ -1128,6 +1150,16 @@ blobs merged into a single mesh at build time — three offset ones for a plane
 tree, three stacked for a poplar — because the silhouette is the entire
 difference between the species as far as anyone on the pavement can tell, and
 merging costs nothing once, per species, at startup.
+
+The blobs are where the leaves *are*, not what is drawn. For a good while they
+were drawn, with a leaf texture that had holes in it, and the result was a green
+boulder with holes. Now each blob is dressed in three shells of small cards with
+a painted sprig on them (`vegetation::sprigs`), turned every way, so the outline
+is wherever the last leaf happens to be. Their normals point out from the middle
+of the tree rather than off the cards, which is what keeps it one soft mass
+instead of a heap of paper; the sprig's mip chain keeps its *coverage*, which is
+what keeps it from going bald with distance. Only the
+beeches of the hillside woods are still balls, because nobody stands under one.
 
 The trunk pivoting at its foot is what lets the wind work. `Weather::wind`
 drives a rotation about the axis perpendicular to it, and the crown comes along
@@ -1854,13 +1886,41 @@ It costs the paragraph above its evidence, not its conclusion. "76k at 200 and
 220k at 900 are within a millisecond, so the cull is doing its job" was an
 argument about a threefold difference in resident geometry; 377k against 468k
 is a difference of twenty-four percent, and twenty-four percent of anything
-being within a millisecond says very little. Whatever is keeping 377k meshes
-resident inside a two-hundred-metre radius is the question that replaces it,
-and this file should not guess at the answer. The frame times in the table
-were *not* re-measured — they predate this growth and should be read as a
-floor rather than as a current reading.
+being within a millisecond says very little. The frame times in the table were
+*not* re-measured — they predate this growth and should be read as a floor.
 
-**The minimap is still unmeasured, and now it is one command away.** `ui::mod`
+**And then somebody asked whose they were.** `--fps-log` prints a census now:
+every mesh, filed under the nearest name above it. The old count called four
+fifths of them "resident regardless" of the streamer, which was wrong — it
+looked for `ChunkOf` on the mesh itself, and the streamer puts it on the root.
+In Landshüpf at the default radius, 210,000 meshes were 171,500 the streamer
+owns and 38,500 it does not, 26,000 of which are bolted to parked cars. Most of
+the 171,500 are window boxes, gutters, sills and litter with a draw distance of
+forty to a hundred metres, resident out to nine hundred for the sake of the
+rooflines they hang under: never drawn, and asked about in every pass there is.
+
+So `world::doze` puts them to sleep, a thirty-two-metre patch at a time, with
+Bevy's `Disabled`, wherever their own range already hides them. The picture is
+the same picture. At the street framing, one binary, interleaved with
+`--no-doze`:
+
+| | meshes awake | main world, physics aside |
+|---|---|---|
+| `--no-doze` | 210,500 | 60.2 / 59.5 ms |
+| default | 72,600 | 47.2 / 45.6 ms |
+
+Those milliseconds are from a four-core container with a software rasteriser
+sharing the cores, so read the ratio — a good fifth — and not the figure. What it
+is worth on a real GPU, where the render world's own per-entity work comes on
+top, has **not** been measured.
+
+**The minimap was paying for shadows.** Bevy builds the sun a full set of
+cascades per active camera, so a 320-pixel widget had the town drawn into four
+more shadow maps for it every frame, at the same 4096² as the view it sits in
+the corner of. `ui::minimap::draw_without_shadows` empties them. What is left of
+its cost is below.
+
+**It is otherwise still unmeasured, and one command away.** `ui::mod`
 does not install `MinimapPlugin` under `--screenshot` unless `--map` is passed
 — deliberately, so comparison shots are not covered in instruments — which
 means every frame time in this file was taken without a view that shipping play
@@ -1878,7 +1938,7 @@ Interleave them the way everything else here has to be.
 
 The minimap camera is a second `Camera3d` with a depth and a deferred prepass,
 and Bevy checks visibility, extracts and batches *per view* — so its 320²
-target costs nothing and its pass over the same 468k meshes is the question.
+target costs nothing and its pass over every mesh awake is the question.
 It has no `RenderLayers`, so there is no subset of the scene it is excused
 from testing.
 

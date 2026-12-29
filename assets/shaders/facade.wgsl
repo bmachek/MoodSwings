@@ -516,7 +516,24 @@ struct Meeting {
 // afterwards is sampled where it landed. The reveal then occludes the pane at a
 // grazing angle, the sill throws a shadow, and the windows move against the
 // wall at the rate that says the wall is twenty centimetres thick.
+//
+// And it stops where it can no longer be seen. A reveal is nineteen
+// centimetres, which is one pixel at about a hundred and fifty metres of a
+// sixty-degree view at 1080 lines — and the walls beyond that are most of the
+// walls in any framing with a skyline in it, all of them seen at the grazing
+// angles that spend the most steps. The offset shrinks to nothing over the last
+// stretch rather than ending, so there is no line across the street where the
+// windows go flat.
+const MEET_FADE: f32 = 110.0;
+const MEET_END: f32 = 160.0;
+
 fn meet(world: vec3<f32>, uv: vec2<f32>, normal: vec3<f32>, axes: Face) -> Meeting {
+    let away = distance(view.world_position, world);
+    if away > MEET_END {
+        return Meeting(vec2(0.0), 1.0 - facade_height(uv));
+    }
+    let near = 1.0 - smoothstep(MEET_FADE, MEET_END, away);
+
     let orthographic = view.clip_from_view[3].w == 1.0;
     let into = -calculate_view(vec4(world, 1.0), orthographic);
 
@@ -558,7 +575,9 @@ fn meet(world: vec3<f32>, uv: vec2<f32>, normal: vec3<f32>, axes: Face) -> Meeti
     }
     hit = clamp(hit, 0.0, 1.0);
 
-    return Meeting(slide * hit, hit);
+    // The offset only. The depth is what darkens the reveal, and that is a
+    // colour and survives a pixel.
+    return Meeting(slide * hit * near, hit);
 }
 
 // ---------------------------------------------------------------------------

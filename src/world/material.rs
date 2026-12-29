@@ -70,9 +70,21 @@ pub mod set {
     pub const BRICK: &str = "Bricks097";
     pub const BRICK_PALE: &str = "Bricks104";
     pub const BRICK_OLD: &str = "Bricks075A";
+    /// Render coming off its wall in patches.
     pub const PLASTER: &str = "PaintedPlaster006";
+    /// Render somebody has painted this decade: smooth, with the odd hairline
+    /// crack running down it.
+    pub const PLASTER_SMOOTH: &str = "PaintedPlaster017";
+    /// Render rubbed down by hand and gone cloudy with the weather.
+    pub const PLASTER_RUBBED: &str = "Plaster001";
 
-    pub const ALL: [&str; 11] = [
+    /// Biberschwanz, the flat round-tailed tile every old roof in Bavaria is
+    /// covered with. Turned on arrival — see [`TURNED`](super::TURNED).
+    pub const TILES: &str = "RoofingTiles014A";
+    /// Furrowed bark, for whatever is planted along a street.
+    pub const BARK: &str = "Bark001";
+
+    pub const ALL: [&str; 15] = [
         ROAD,
         PAVEMENT,
         ROOF,
@@ -84,8 +96,22 @@ pub mod set {
         BRICK_PALE,
         BRICK_OLD,
         PLASTER,
+        PLASTER_SMOOTH,
+        PLASTER_RUBBED,
+        TILES,
+        BARK,
     ];
 }
+
+/// Sets given a quarter turn on arrival.
+///
+/// Our roof leaves run `u` up the slope and `v` along the ridge, and the tiles
+/// were photographed the way everybody photographs a roof: ridge at the top of
+/// the picture. Turning them with the material's `uv_transform` would turn the
+/// colour and leave the relief lit from the old side, because a mesh's tangents
+/// are built from the UVs it was given and know nothing of the transform. So
+/// the pixels are turned, and in the normal map what is written in them too.
+const TURNED: [&str; 1] = [set::TILES];
 
 /// One scanned material's maps.
 ///
@@ -124,7 +150,7 @@ impl ScannedSet {
     /// milestones later, on the largest surface in the game.
     ///
     /// It is deliberately still the caller's job rather than an argument here.
-    /// Two of the eleven sets are used for something other than what they were
+    /// Two of these sets are used for something other than what they were
     /// photographed as — the roof grain doubles as gravel, the pavement as
     /// carriageway slabs — and the tint is the only thing that makes that
     /// work, so it belongs where the decision is, not where the maps are. What
@@ -193,6 +219,9 @@ pub struct MaterialLibrary {
     /// Which of those are height maps, and therefore have to be turned upside
     /// down on arrival. See [`invert`].
     heights: HashSet<AssetId<Image>>,
+    /// Maps to be given a quarter turn, and whether each is a normal map. See
+    /// [`TURNED`].
+    turned: HashMap<AssetId<Image>, bool>,
 }
 
 impl MaterialLibrary {
@@ -278,6 +307,19 @@ fn discover(asset_server: Res<AssetServer>, mut library: ResMut<MaterialLibrary>
         );
         library.pending.insert(scanned.depth.id());
         library.heights.insert(scanned.depth.id());
+        if TURNED.contains(&name) {
+            let flat = [
+                scanned.color.id(),
+                scanned.roughness.id(),
+                scanned.depth.id(),
+            ];
+            library.turned.extend(
+                flat.into_iter()
+                    .chain(scanned.occlusion.as_ref().map(|h| h.id()))
+                    .map(|id| (id, false)),
+            );
+            library.turned.insert(scanned.normal.id(), true);
+        }
         library.sets.insert(name, scanned);
     }
 
@@ -312,6 +354,11 @@ fn finish_loaded_maps(
         let Some(mut image) = images.get_mut(*id) else {
             continue;
         };
+        if let Some(relief) = library.turned.remove(id)
+            && let Err(reason) = turn(&mut image, relief)
+        {
+            warn!("a scanned map was not turned ({reason}); it will run across the slope");
+        }
         if library.heights.remove(id)
             && let Err(reason) = invert(&mut image)
         {
@@ -325,6 +372,40 @@ fn finish_loaded_maps(
         }
         image.sampler = ImageSampler::Descriptor(tiling_sampler());
     }
+}
+
+/// Gives a map a quarter turn, so that what pointed up the picture points along
+/// `u`. For a normal map (`relief`) the vectors turn with it.
+fn turn(image: &mut Image, relief: bool) -> Result<(), &'static str> {
+    if image.texture_descriptor.mip_level_count > 1 {
+        return Err("already mipped");
+    }
+    let size = image.texture_descriptor.size;
+    let (width, height) = (size.width as usize, size.height as usize);
+    let Some(data) = image.data.as_mut() else {
+        return Err("pixels were dropped before the render world");
+    };
+    if data.len() != width * height * 4 {
+        return Err("unexpected texture format");
+    }
+    let from = std::mem::take(data);
+    let from = from.as_chunks::<4>().0;
+    let mut to = Vec::with_capacity(width * height * 4);
+    for y in 0..width {
+        for x in 0..height {
+            let [r, g, b, a] = from[(height - 1 - x) * width + y];
+            // Up was +Y and is now +X, so right, which was +X, is now -Y.
+            to.extend_from_slice(&if relief {
+                [g, 255 - r, b, a]
+            } else {
+                [r, g, b, a]
+            });
+        }
+    }
+    *data = to;
+    image.texture_descriptor.size.width = size.height;
+    image.texture_descriptor.size.height = size.width;
+    Ok(())
 }
 
 /// Turns a height map into a depth map, in place.
@@ -485,6 +566,37 @@ mod tests {
             map_path(set::ROAD, "Color"),
             "materials/Asphalt031/Asphalt031_2K-JPG_Color.jpg"
         );
+    }
+
+    /// The top of the picture ends up at the far end of `u`, and a slope that
+    /// leaned towards it still does.
+    #[test]
+    fn a_turned_map_points_up_the_roof() {
+        let picture = |data: Vec<u8>| {
+            let mut image = Image::new_uninit(
+                Extent3d {
+                    width: 1,
+                    height: 2,
+                    depth_or_array_layers: 1,
+                },
+                TextureDimension::D2,
+                TextureFormat::Rgba8Unorm,
+                RenderAssetUsages::default(),
+            );
+            image.data = Some(data);
+            image
+        };
+        let (top, bottom) = ([200, 0, 0, 255], [10, 0, 0, 255]);
+        let mut color = picture([top, bottom].concat());
+        turn(&mut color, false).unwrap();
+        assert_eq!(color.texture_descriptor.size.width, 2);
+        assert_eq!(color.data.unwrap(), [bottom, top].concat());
+
+        // Leaning up the picture (+Y) becomes leaning along `u` (+X).
+        let up = [128, 255, 128, 255];
+        let mut relief = picture([up, up].concat());
+        turn(&mut relief, true).unwrap();
+        assert_eq!(relief.data.unwrap()[..4], [255, 127, 128, 255]);
     }
 
     #[test]

@@ -852,6 +852,135 @@ pub fn foliage() -> Image {
     })
 }
 
+/// Resolution of the sprig. It carries leaves rather than leaf *mass*, and a
+/// leaf wants a dozen texels across before it has a shape to lose.
+const SPRIG_SIZE: u32 = 512;
+/// Leaves on one sprig, and how long one is against the width of the image.
+///
+/// A card is about a metre and a half across, so a tenth of it is fifteen
+/// centimetres: a plane leaf, and not the dinner plate that fewer and larger
+/// ones came out as.
+const SPRIG_LEAVES: u32 = 104;
+const SPRIG_LEAF: f32 = 0.105;
+
+/// One sprig: a spray of single leaves on nothing, for the cards a crown is
+/// built of.
+///
+/// [`foliage`] is a *surface* with holes in it, and wrapped round a ball it
+/// always came back as a ball with holes in it. This is the other half of what
+/// a tree is — separate leaves, each at its own angle and its own green, with
+/// the sky between them — and it is what lets an outline end in leaves rather
+/// than in the edge of a mesh.
+///
+/// Near white for the same reason as the other: the species tint does the
+/// colouring.
+pub fn sprig() -> Image {
+    // Laid out once rather than per texel. Radii go as the square root, which
+    // spreads them evenly over a disc; without it half of them pile up in the
+    // middle and the edge is bald.
+    let leaves: Vec<(Vec2, Vec2, f32, f32)> = (0..SPRIG_LEAVES)
+        .map(|i| {
+            let out = hash01(i, 0, 0x5EED).sqrt() * (0.5 - SPRIG_LEAF * 0.62);
+            let around = hash01(i, 1, 0x5EED) * std::f32::consts::TAU;
+            let at = Vec2::new(around.cos(), around.sin()) * out;
+            // Pointing outward, more or less. Leaves turn their tips to the
+            // light, and a spray with every leaf at a random angle is confetti.
+            let turn = around + (hash01(i, 2, 0x5EED) - 0.5) * 2.2;
+            let long = SPRIG_LEAF * (0.72 + 0.56 * hash01(i, 3, 0x5EED));
+            (
+                at + Vec2::splat(0.5),
+                Vec2::new(turn.cos(), turn.sin()),
+                long,
+                hash01(i, 4, 0x5EED),
+            )
+        })
+        .collect();
+
+    let mut image = painted(SPRIG_SIZE, TextureFormat::Rgba8UnormSrgb, |u, v| {
+        // The colour under the cut is a leaf's and not black: it is what the
+        // smaller mips average in, and black there is a dark rim on every leaf.
+        let mut colour = Vec3::new(0.78, 0.84, 0.62);
+        let mut cover = 0.0f32;
+        // Later leaves lie on top of earlier ones.
+        for &(at, tip, long, green) in &leaves {
+            let from = Vec2::new(u, v) - at;
+            let along = from.dot(tip) / (long * 0.5);
+            let across = from.dot(Vec2::new(-tip.y, tip.x)) / (long * 0.5);
+            if along.abs() >= 1.0 {
+                continue;
+            }
+            // Widest a little behind the middle and drawn out to a point.
+            let half = 0.60 * (1.0 - along * along) * (1.0 - 0.32 * along);
+            let inside = half - across.abs();
+            if inside <= 0.0 {
+                continue;
+            }
+            // A pale midrib, and each half shaded a little off the other —
+            // leaves are folded along it, and that fold is what catches light.
+            let rib = 1.0 - (across.abs() / 0.07).min(1.0);
+            let fold = if across > 0.0 { 0.06 } else { -0.05 };
+            let value = 0.70 + green * 0.24 + fold + rib * 0.10 + along * 0.05;
+            // The young ones are yellower and there are not many of them.
+            let young = smoothstep(((green - 0.72) / 0.28).clamp(0.0, 1.0));
+            colour = Vec3::new(0.93 + young * 0.10, 1.0, 0.76 - young * 0.12) * value;
+            cover = cover.max((inside * 9.0).min(1.0));
+        }
+        [byte(colour.x), byte(colour.y), byte(colour.z), byte(cover)]
+    });
+    keep_coverage(&mut image, 0.5);
+    image
+}
+
+/// Holds an alpha-tested image to the same amount of *something* at every mip.
+///
+/// Averaging a cut-out down its mip chain pulls its alpha towards the middle,
+/// and a fixed threshold then passes less and less of it: thin things vanish.
+/// On foliage that is a tree which goes bald as you walk away from it. So each
+/// level's alpha is scaled until as many of its texels pass as did at the top.
+pub fn keep_coverage(image: &mut Image, threshold: f32) {
+    let size = image.texture_descriptor.size;
+    let levels = image.texture_descriptor.mip_level_count;
+    let Some(data) = image.data.as_mut() else {
+        return;
+    };
+    let passing = |level: &[u8], scale: f32| {
+        let texels = level.as_chunks::<4>().0;
+        let through = texels
+            .iter()
+            .filter(|texel| texel[3] as f32 / 255.0 * scale >= threshold)
+            .count();
+        through as f32 / texels.len().max(1) as f32
+    };
+
+    let (mut width, mut height, mut offset) = (size.width, size.height, 0usize);
+    let mut wanted = None;
+    for _ in 0..levels {
+        let end = offset + (width * height * 4) as usize;
+        let level = &mut data[offset..end];
+        match wanted {
+            None => wanted = Some(passing(level, 1.0)),
+            Some(wanted) => {
+                // Bisected, because coverage only ever rises with the scale.
+                let (mut low, mut high) = (0.25f32, 8.0f32);
+                for _ in 0..14 {
+                    let middle = (low + high) * 0.5;
+                    if passing(level, middle) < wanted {
+                        low = middle;
+                    } else {
+                        high = middle;
+                    }
+                }
+                for texel in level.as_chunks_mut::<4>().0 {
+                    texel[3] = byte(texel[3] as f32 / 255.0 * high);
+                }
+            }
+        }
+        offset = end;
+        width = (width / 2).max(1);
+        height = (height / 2).max(1);
+    }
+}
+
 /// The same field as relief, so a clump that reads solid also reads round.
 pub fn foliage_normal() -> Image {
     normal_map(GROUND_SIZE, 0.055, canopy_height)
@@ -1512,6 +1641,34 @@ pub fn facade(class: FacadeClass) -> FacadeMaps {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A tree must not go bald as you walk away from it.
+    #[test]
+    fn a_sprig_keeps_its_leaves_down_the_mip_chain() {
+        let image = sprig();
+        let data = image.data.as_ref().unwrap();
+        let mut size = SPRIG_SIZE as usize;
+        let (mut offset, mut first) = (0, None);
+        // Down to sixteen texels across; below that one texel is a tree.
+        while size >= 16 {
+            let level = &data[offset..offset + size * size * 4];
+            let through = level
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .filter(|t| t[3] >= 128)
+                .count();
+            let share = through as f32 / (size * size) as f32;
+            let first = *first.get_or_insert(share);
+            assert!((0.25..0.75).contains(&first), "a sprig covers {first}");
+            assert!(
+                (share - first).abs() < 0.06,
+                "{share} of {first} at {size} px"
+            );
+            offset += size * size * 4;
+            size /= 2;
+        }
+    }
 
     #[test]
     fn noise_wraps_at_the_period() {
