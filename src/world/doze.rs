@@ -26,10 +26,11 @@
 //!   textbook answer and would save the memory as well. It means splitting some
 //!   thirty spawners in half along a line that runs through the middle of their
 //!   random draws, and every draw in this city is load-bearing.
-//! * **Merging it.** One mesh per building's worth of trimmings is fewer
-//!   entities, and it gives up the instancing that makes a street of identical
-//!   window boxes one draw — which matters most on Metal, where there is no
-//!   multi-draw to win it back.
+//! * **Merging it, per building.** It gives up the instancing that makes a street
+//!   of identical window boxes one draw — which matters most on Metal, where
+//!   there is no multi-draw to win it back. Merged by the *block* it needs no
+//!   more draws than before, and `world::weld` does that now: it takes the
+//!   pieces away before they get here, and what is put to sleep is mostly welds.
 //!
 //! What may be put to sleep is deliberately narrow. Nothing with a body or a
 //! collider, because a town must stay solid whether or not it is looked at;
@@ -324,8 +325,9 @@ fn turn_over(commands: &mut Commands, waking: Vec<Entity>, resting: Vec<Entity>)
         return;
     }
     commands.queue(move |world: &mut World| {
-        // Forgiving on both sides: a bin that has been driven into, or a car
-        // the traffic recycled, may be gone by the time this is applied.
+        // Forgiving on both sides: a bin that has been driven into, a car the
+        // traffic recycled or a sill that has since been welded to its
+        // neighbours may be gone by the time this is applied.
         for entity in resting {
             if let Ok(mut entity) = world.get_entity_mut(entity) {
                 entity.insert(Disabled);

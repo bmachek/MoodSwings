@@ -346,6 +346,7 @@ afforded.
 | `--mood F` | Hold every face in the city at this mood, −1 to 1 |
 | `--fps-log` | Log median, p95 and worst frame time alongside the shot, the main world's share of it, and a census of what the meshes are |
 | `--no-doze` | Keep every far-off trimming awake — the A/B for `world::doze` |
+| `--no-weld` | Leave every piece of trim a mesh of its own — the A/B for `world::weld` |
 | `--city S` | Build this `CityStyle` instead of the persisted one (`landshuepf`, `newdork`, …) |
 | `--film DIR` | Write a numbered frame into `DIR` instead of one still — see below |
 | `--film-every N` / `--film-frames N` | How often to write, and how many |

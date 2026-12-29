@@ -46,6 +46,7 @@ pub mod timeofday;
 pub mod trading;
 pub mod vegetation;
 pub mod weather;
+pub mod weld;
 pub mod worksite;
 
 use avian3d::prelude::*;
@@ -94,6 +95,7 @@ impl Plugin for WorldPlugin {
             ground::GroundPlugin,
             signals::SignalPlugin,
             doze::DozePlugin,
+            weld::WeldPlugin,
         ))
         // Everything in this city is made of rubber, and the solver is where
         // that is decided — see `rubber`.
