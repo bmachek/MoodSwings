@@ -1262,8 +1262,13 @@ is the real town, and the game builds it as it stands:
   exist instead of being thrown away as too ragged for a box. Two thousand
   nine hundred and fifty of them, in four thousand seven hundred parts,
   covering ninety-nine percent of the mapped footprint; the marcher invents
-  a house only where the map has none. Roof shapes come with them where
-  anybody recorded one.
+  a house only where the map has none.
+- **The heights and the roof shapes** are the Bavarian survey's, off its open
+  3D building model: how high the walls of nineteen houses in twenty really
+  stand, to the gutter, and whether what is on them is a Satteldach, a
+  Walmdach or a flat deck. Before that four in five were a roll of the dice
+  held to a band, and the band said no house in the old town was under
+  thirteen metres.
 - **The ground** is the Copernicus elevation model, baked as metres above the
   valley floor. The town stays exactly flat wherever a street runs — that is
   the rule every spawner relies on — and where no street reaches, the
@@ -1274,8 +1279,8 @@ is the real town, and the game builds it as it stands:
 - **The roofs** are a carpet of steep red tile to the edge of town, and
   drawn to the edge of town: Vorschussmauer screens with an attic storey of
   windows on the Altstadt houses, plain Satteldächer and Walmdächer
-  everywhere else, with dormers, chimneys on the ridge, and flat decks only
-  on the supermarket and the car park. From the air the roofs are the town,
+  everywhere else, with dormers, chimneys on the ridge, and flat decks where
+  the survey found one. From the air the roofs are the town,
   so they outlive the facade courses by two kilometres rather than stopping
   where the walls turn into plain boxes.
 - **The castle** is whitewashed. Whatever the map put up on the Hofberg
@@ -2066,7 +2071,8 @@ it, and keep the shots:
     tools/bake-city.py --from-ron assets/cities/landshut.ron out.ron \
         --buildings-parquet <overture.parquet> --dem <copernicus.tif>
 
-with the bbox `tools/fetch-city.sh` names. It prints every band it moves.
+with the bbox `tools/fetch-city.sh` names. It prints every band it moves, and
+it drops the surveyed eaves: follow it with `tools/bake-city.py --eaves`.
 
 A Gasse is flush. A lane no wider than one car, not arterial, and paved in
 setts or slabs is not a carriageway with kerbs down it — it is a lane, and an

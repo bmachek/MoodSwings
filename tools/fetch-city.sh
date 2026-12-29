@@ -123,5 +123,14 @@ python3 tools/bake-city.py "$raw" "assets/cities/$town.ron" \
     --extras "$ground" --buildings-parquet "$data/buildings.parquet" "${dems[@]}" \
     --centre "$lat" "$lon" --name "$label"
 
+# How high the walls stand and what roof is on them, off Bavaria's own building
+# model. Last, because it is line surgery on the file the bake just wrote, and
+# every bake drops it. Some four hundred megabytes of tiles; a town outside
+# Bavaria has to leave this step out.
+echo "asking the Bavarian survey for its eaves"
+python3 tools/fetch-overture.py lod2 --bbox "$west" "$south" "$east" "$north" --out-dir "$data"
+python3 tools/bake-city.py --eaves "assets/cities/$town.ron" "$data"/*.gml
+
 echo "map data (c) OpenStreetMap contributors and (c) Microsoft, ODbL 1.0;"
-echo "relief (c) DLR e.V. and (c) Airbus Defence and Space GmbH, Copernicus — see CREDITS.md"
+echo "relief (c) DLR e.V. and (c) Airbus Defence and Space GmbH, Copernicus;"
+echo "eaves and roofs (c) Bayerische Vermessungsverwaltung, CC BY 4.0 — see CREDITS.md"

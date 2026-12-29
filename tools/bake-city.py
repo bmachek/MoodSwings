@@ -9,6 +9,7 @@ Usage:
     tools/bake-city.py --from-ron <old.ron> <out.ron> \\
         --buildings-parquet <overture.parquet> --dem <copernicus.tif>
     tools/bake-city.py --relabel <atlas.ron>      # re-apply the register only
+    tools/bake-city.py --eaves <atlas.ron> <lod2.gml>...  # measured eaves and roofs
 
 What comes out is a `world::atlas::Atlas` in RON: the streets, each a
 polyline in *metres* about the extract's own centre with a width and a class;
@@ -99,6 +100,8 @@ import shapely
 from shapely import affinity
 from shapely.geometry import LineString, Polygon, box
 from shapely.ops import linemerge, unary_union
+
+import utm32
 
 EARTH = 6_371_000.0
 
@@ -2398,11 +2401,12 @@ def write_ron(path, name, centre, streets, buildings, waters, grounds, relief, p
                 "(c) Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS\n"
                 "// by the European Union and ESA; all rights reserved.\n"
             )
-        out.write("// Do not edit by hand: rerun the fetch and the bake. Three modes change\n")
+        out.write("// Do not edit by hand: rerun the fetch and the bake. Four modes change\n")
         out.write("// one thing each in a file this bake wrote, by line surgery:\n")
         out.write("//   --relabel <atlas>                what the landmark register says a name is\n")
         out.write("//   --reflag  <atlas> <roads.json>   which streets are one-way or closed to cars\n")
         out.write("//   --rename  <atlas> <built.json>   the names and kinds the OSM building tags carry\n")
+        out.write("//   --eaves   <atlas> <lod2.gml>...  how high the walls really stand, and the roofs\n")
         out.write("(\n")
         out.write(f'    name: "{name}",\n')
         out.write(f"    centre: ({lat0}, {lon0}),\n")
@@ -2489,6 +2493,15 @@ BUILDING_LINE = re.compile(
     r'^(?P<head>\s*\(name: "(?P<name>[^"]*)", .*?)'
     r"height: (?P<height>Some\([\d.]+\)|None), kind: (?P<kind>Some\(\w+\)|None)"
     r"(?P<tail>, group: .*)$"
+)
+
+# The same line, taken apart for `eaves`, which needs the box as well.
+EAVES_LINE = re.compile(
+    r"^(?P<head>.*? centre: \((?P<x>[-\d.]+),(?P<z>[-\d.]+)\), yaw: (?P<yaw>[-\d.]+), "
+    r"frontage: (?P<frontage>[\d.]+), depth: (?P<depth>[\d.]+), .*?"
+    r"group: Some\((?P<group>\d+)\), area: [\d.]+, )"
+    r"roof: (?P<roof>Some\(\w+\)|None), levels: (?P<levels>Some\(\d+\)|None)"
+    r"(?:, eaves: Some\([\d.]+\))?\),$"
 )
 
 
@@ -2992,6 +3005,210 @@ def relabel(path):
     print(f"{sum(changed.values())} parts relabelled in {path}", file=sys.stderr)
 
 
+# ----------------------------------------------------------------- eaves ----
+
+# AdV roof codes (`bldg:roofType`) to the roofs the game can raise. A mansard
+# is hipped to anybody standing in the street; a cone, a dome and a spire are
+# four slopes meeting at a point, as near as this kit comes. A sawtooth is a
+# factory's flat roof with windows in it. 9999 is "other", and is left alone.
+LOD2_ROOF = {
+    "1000": "Flat",
+    "2100": "Skillion",
+    "2200": "Skillion",
+    "3100": "Gabled",
+    "3200": "Hipped",
+    "3300": "HalfHipped",
+    "3400": "Hipped",
+    "3500": "Pyramidal",
+    "3600": "Pyramidal",
+    "3700": "Pyramidal",
+    "3900": "Flat",
+    "4000": "Pyramidal",
+}
+# A free-standing canopy: a roof with no walls under it to have eaves.
+LOD2_CANOPY = "51009_1610"
+# How much of a building the survey has to have stood on before it is believed
+# to be the same building, as a share of the building's own area.
+EAVES_SHARE = 0.5
+# And what an eaves may measure; the loader's test holds heights to the same.
+EAVES_RANGE = (2.0, 140.0)
+EAVES_CREDIT = (
+    "// Eaves and roof shapes from the LoD2 building model: Datenquelle: Bayerische "
+    "Vermessungsverwaltung - www.geodaten.bayern.de, CC BY 4.0, adapted.\n"
+)
+
+
+def middle(pairs):
+    """The weighted median of (value, weight)."""
+    pairs = sorted(pairs)
+    half = sum(weight for _, weight in pairs) / 2.0
+    run = 0.0
+    for value, weight in pairs:
+        run += weight
+        if run >= half:
+            return value
+    return pairs[-1][0]
+
+
+def read_lod2(path):
+    """The buildings of one CityGML tile: ground rings, roof rings, roof code.
+
+    A line reader, not an XML one. The survey writes one element to a line and
+    a tile is a hundred megabytes, of which this wants three elements.
+    """
+    found, here, rings = [], None, None
+    with open(path, encoding="utf-8") as tile:
+        for line in tile:
+            if "<bldg:Building " in line:
+                here = {"ground": [], "roof": [], "shape": None, "canopy": False}
+                rings = None
+            elif here is None:
+                continue
+            elif "</bldg:Building>" in line:
+                if here["ground"] and here["roof"] and not here["canopy"]:
+                    found.append(here)
+                here = None
+            elif "<bldg:GroundSurface" in line:
+                rings = here["ground"]
+            elif "<bldg:RoofSurface" in line:
+                rings = here["roof"]
+            elif "<bldg:WallSurface" in line or "<bldg:ClosureSurface" in line:
+                rings = None
+            elif "<bldg:roofType>" in line:
+                here["shape"] = LOD2_ROOF.get(re.search(r">(\w+)<", line)[1])
+            elif "<bldg:function>" in line:
+                here["canopy"] = LOD2_CANOPY in line
+            elif rings is not None and "<gml:posList" in line:
+                numbers = re.search(r">([^<]*)", line)[1].split()
+                rings.append(np.array(numbers, float).reshape(-1, 3))
+    if not found:
+        sys.exit(f"no buildings read out of {path}: has the survey changed its layout?")
+    return found
+
+
+def eaves(path, tiles):
+    """Writes how high the walls stand, and the roof over them, onto an atlas.
+
+    Line surgery, like `relabel`, `reflag` and `rename`, and held to the same
+    contract: it reads the survey, never its own output, so a second run
+    writes the same file.
+
+    ## Why a field of its own
+
+    `height` is what the mappers said, and it is three different things: a
+    ridge, an eaves, or a storey count times a constant with a roof's worth
+    added. The game stands a roof *on top of* the height it is given, so what
+    it wants is the eaves and nothing else. This is that number, measured from
+    the air to a couple of decimetres, and `atlas::footprints` prefers it.
+    Overwriting `height` instead would have cost St. Martin its citation and
+    made the next reader guess which of the two a number was.
+
+    `roof` is *filled*, never overruled: where a mapper looked at a roof and
+    wrote down what it was, that stands.
+
+    ## Matching
+
+    By overlap, per building rather than per part. The cadastre cuts a town
+    finer than the map does, so one building here is often several there: the
+    eaves is the middle one by area, and the roof is the one over the most of
+    it. A lean-to cannot then drag a house down to its own gutter, which is
+    what the survey's own `NiedrigsteTraufeDesGebaeudes` would have done.
+    """
+    text = open(path, encoding="utf-8").read()
+    centre = re.search(r"^\s*centre: \(([-\d.]+), ([-\d.]+)\),$", text, re.M)
+    if not centre:
+        sys.exit(f"{path} does not look like a baked atlas")
+    lat0, lon0 = float(centre[1]), float(centre[2])
+
+    # The survey's metres into the atlas's. Both are smooth maps of the same
+    # small place, so a quadratic fitted through a grid of points known in
+    # both is the whole transform, to better than a centimetre.
+    origin = np.array(utm32.from_degrees(lat0, lon0))
+    grid = [(x, z) for x in range(-1500, 1501, 500) for z in range(-1500, 1501, 500)]
+    known = np.array([
+        utm32.from_degrees(*(float(v) for v in unproject(x, z, lat0, lon0))) for x, z in grid
+    ])
+
+    def terms(points):
+        u, v = ((points - origin) / 1000.0).T
+        return np.column_stack([np.ones_like(u), u, v, u * u, u * v, v * v])
+
+    fit = np.linalg.lstsq(terms(known), np.array(grid, float), rcond=None)[0]
+    worst = np.abs(terms(known) @ fit - np.array(grid, float)).max()
+    if worst > 0.05:
+        sys.exit(f"the survey's frame does not fit the atlas's: {worst:.2f} m out")
+
+    surveyed = []
+    for tile in tiles:
+        for b in read_lod2(tile):
+            shape = unary_union([
+                shapely.make_valid(shapely.geometry.Polygon(terms(ring[:, :2]) @ fit))
+                for ring in b["ground"]
+            ])
+            if shape.is_empty:
+                continue
+            floor = min(ring[:, 2].min() for ring in b["ground"])
+            gutter = middle([
+                (ring[:, 2].min() - floor, shapely.geometry.Polygon(ring[:, :2]).area + 1e-3)
+                for ring in b["roof"]
+            ])
+            surveyed.append((shape, float(gutter), b["shape"]))
+    tree = shapely.STRtree([s[0] for s in surveyed])
+
+    lines = text.split("\n")
+    groups = collections.defaultdict(list)
+    inside = False
+    for index, line in enumerate(lines):
+        if line == "    buildings: [":
+            inside = True
+            continue
+        if inside and line.startswith("    ]"):
+            break
+        if not inside:
+            continue
+        m = EAVES_LINE.match(line)
+        if not m:
+            sys.exit(f"cannot read a building back: {line[:90]}")
+        groups[m["group"]].append((index, m))
+
+    measured, roofed = 0, collections.Counter()
+    for members in groups.values():
+        whole = unary_union([
+            rectangle_of({
+                "centre": (float(m["x"]), float(m["z"])),
+                "yaw": float(m["yaw"]),
+                "frontage": float(m["frontage"]),
+                "depth": float(m["depth"]),
+            })
+            for _, m in members
+        ])
+        under = [(whole.intersection(surveyed[i][0]).area, surveyed[i]) for i in tree.query(whole)]
+        under = [(area, s) for area, s in under if area > 0.0]
+        if sum(area for area, _ in under) < EAVES_SHARE * whole.area:
+            continue
+        gutter = round(middle([(s[1], area) for area, s in under]), 1)
+        if not EAVES_RANGE[0] <= gutter <= EAVES_RANGE[1]:
+            continue
+        shape = max(under, key=lambda u: u[0])[1][2]
+        measured += 1
+        for index, m in members:
+            roof = m["roof"]
+            if roof == "None" and shape:
+                roof = f"Some({shape})"
+                roofed[shape] += 1
+            lines[index] = f"{m['head']}roof: {roof}, levels: {m['levels']}, eaves: Some({gutter})),"
+
+    out = "\n".join(lines)
+    if EAVES_CREDIT not in out:
+        out = out.replace("// Do not edit by hand", EAVES_CREDIT + "// Do not edit by hand", 1)
+    temp = path + ".part"
+    with open(temp, "w", encoding="utf-8") as f:
+        f.write(out)
+    os.replace(temp, path)
+    print(f"{measured} of {len(groups)} buildings measured against {len(surveyed)} surveyed; "
+          f"roofs filled in: {dict(roofed.most_common())}", file=sys.stderr)
+
+
 # ------------------------------------------------------------------ main ----
 
 
@@ -3010,6 +3227,11 @@ def main():
     # the kinds the Overture source the file was cut from does not carry.
     if len(sys.argv) == 4 and sys.argv[1] == "--rename":
         rename(sys.argv[2], sys.argv[3])
+        return
+    # And the one that needs the survey's building model, for the walls nobody
+    # had measured. See `eaves`.
+    if len(sys.argv) >= 4 and sys.argv[1] == "--eaves":
+        eaves(sys.argv[2], sys.argv[3:])
         return
     ap = argparse.ArgumentParser(description="Bake a town's map data into an atlas the game can build.")
     ap.add_argument("source", help="an Overpass roads dump, or with --from-ron a baked atlas")

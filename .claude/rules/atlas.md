@@ -90,7 +90,7 @@ diff hunk rather than a re-download of Overpass, Overture and a DEM tile. It is
 idempotent, it measures nothing (see the `tidy_bands` rule above), and a Rust
 test fails if the committed file has not had it run.
 
-`--relabel` is one of three line-surgery modes, and they share that contract:
+`--relabel` is one of four line-surgery modes, and they share that contract:
 each writes one kind of fact onto a committed atlas, fills rather than
 overrules, measures nothing that is written down, and writes the same file
 twice.
@@ -99,9 +99,19 @@ twice.
 tools/bake-city.py --relabel assets/cities/landshut.ron
 tools/bake-city.py --reflag  assets/cities/landshut.ron roads.json
 tools/bake-city.py --rename  assets/cities/landshut.ron built.json
+tools/bake-city.py --eaves   assets/cities/landshut.ron data/*.gml
 ```
 
-The other two exist because the bake has always held tags it never wrote down.
+`--eaves` reads the Bavarian survey's LoD2 building model (CC BY 4.0, tiles from
+`tools/fetch-overture.py lod2`) and writes `eaves`: how high the walls stand, in
+a field of its own because `height` is a ridge, an eaves or a storey count
+depending on who typed it. The game stands a roof on top of the height it is
+given, so `atlas::footprints` prefers `eaves` and does not clamp it to the
+style's band — except for the kinds that own their structure, whose height is a
+steeple's. It fills `roof` where the map was silent. A bake, `--from-ron`
+included, drops the eaves: run this last.
+
+The middle two exist because the bake has always held tags it never wrote down.
 One thing the map says that the game does not repeat: what the shops are
 called. `--rename` takes the OSM `name` tag so the Finanzamt and the
 Stadtresidenz wear their own, and the same tag names living companies and, in
