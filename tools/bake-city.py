@@ -3114,7 +3114,8 @@ def eaves(path, tiles):
     it. A lean-to cannot then drag a house down to its own gutter, which is
     what the survey's own `NiedrigsteTraufeDesGebaeudes` would have done.
     """
-    text = open(path, encoding="utf-8").read()
+    with open(path, encoding="utf-8") as atlas:
+        text = atlas.read()
     centre = re.search(r"^\s*centre: \(([-\d.]+), ([-\d.]+)\),$", text, re.M)
     if not centre:
         sys.exit(f"{path} does not look like a baked atlas")
