@@ -148,7 +148,7 @@ pub const BARE: u32 = 2;
 /// keeps the metric width a door — held by the tests.
 pub fn door_span(class: FacadeClass) -> (f32, f32) {
     match class {
-        FacadeClass::House | FacadeClass::Lowrise => (0.32, 0.68),
+        FacadeClass::House | FacadeClass::Townhouse | FacadeClass::Lowrise => (0.32, 0.68),
         FacadeClass::Midrise => (0.22, 0.78),
         FacadeClass::Tower => (0.15, 0.85),
     }
@@ -527,7 +527,7 @@ fn course_every(class: FacadeClass) -> Option<u32> {
     match class {
         // A terraced house has one band, at first-floor level.
         FacadeClass::House => Some(1),
-        FacadeClass::Lowrise => Some(1),
+        FacadeClass::Townhouse | FacadeClass::Lowrise => Some(1),
         FacadeClass::Midrise => Some(3),
         // Not every floor of a tower, but the plant floors are real and they
         // are what break a hundred metres of glass into something with a scale.
@@ -540,7 +540,10 @@ fn course_every(class: FacadeClass) -> Option<u32> {
 /// A terraced house has a back garden instead, and a curtain-walled tower
 /// cannot open a window at all.
 fn has_balconies(class: FacadeClass) -> bool {
-    matches!(class, FacadeClass::Lowrise | FacadeClass::Midrise)
+    matches!(
+        class,
+        FacadeClass::Townhouse | FacadeClass::Lowrise | FacadeClass::Midrise
+    )
 }
 
 /// Which cells carry a balcony, given the building's variant.

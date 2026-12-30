@@ -25,6 +25,8 @@
 
 use avian3d::prelude::*;
 use bevy::math::Affine2;
+use bevy::mesh::MeshTag;
+use bevy::platform::collections::HashMap;
 use bevy::prelude::*;
 use bevy::render::mesh::{Indices, PrimitiveTopology};
 
@@ -107,8 +109,11 @@ pub struct CityAssets {
     pub stone_cube: Handle<Mesh>,
     /// A 1x1 quad in the XZ plane, laid over each block as its walking surface.
     unit_quad: Handle<Mesh>,
-    /// Indexed by `(district_index * PALETTE_SIZE + palette) * CLASS_COUNT + class`.
+    /// Indexed by `paint_slot * CLASS_COUNT + class`. Many entries are the same
+    /// material: the colour is not in it, see `FacadeSettings::paint`.
     building: Vec<Handle<super::facade::FacadeMaterial>>,
+    /// Each material in `building` once.
+    facade_materials: Vec<Handle<super::facade::FacadeMaterial>>,
     /// The same colours as `building`, as plain paint with no windows on it.
     /// Indexed by `district_index * PALETTE_SIZE + palette`.
     plain: Vec<Handle<StandardMaterial>>,
@@ -295,6 +300,35 @@ fn quarter_palette(quarter: Quarter) -> [Color; PALETTE_SIZE as usize] {
             Color::srgb(0.28, 0.34, 0.40),
         ],
     }
+}
+
+/// The six plasters past the style's own, in the order of
+/// [`Plaster`](super::citygen::Plaster) from `White` on. Worn only by houses
+/// known to wear them, whatever district they stand in.
+///
+/// Still lime, however strong: each is the photograph's colour pulled a little
+/// towards the wall it was mixed for, because an afternoon in June has already
+/// been added to the photograph and the game adds its own.
+const PLASTERS: [Color; PALETTE_SIZE as usize] = [
+    Color::srgb(0.93, 0.93, 0.90),
+    Color::srgb(0.69, 0.70, 0.71),
+    Color::srgb(0.77, 0.40, 0.30),
+    Color::srgb(0.68, 0.60, 0.50),
+    Color::srgb(0.50, 0.61, 0.45),
+    Color::srgb(0.88, 0.69, 0.31),
+];
+/// Their group in the material tables, after the districts' and the quarters'.
+const PLASTER_GROUP: usize = 7;
+
+/// Which slot of the material tables paints this wall: `group * PALETTE_SIZE +
+/// palette`, with a palette past the style's six in a group of its own.
+fn paint_slot(district: District, quarter: Option<Quarter>, palette: u8) -> usize {
+    let (group, palette) = match (palette.checked_sub(PALETTE_SIZE), quarter) {
+        (Some(plaster), _) => (PLASTER_GROUP, plaster),
+        (None, Some(quarter)) => (quarter_index(quarter), palette),
+        (None, None) => (district_index(district), palette),
+    };
+    group * PALETTE_SIZE as usize + palette as usize
 }
 
 /// Which district's wall grain a quarter borrows. There are six scanned wall
@@ -641,7 +675,16 @@ pub fn build_assets(
                 .into_iter()
                 .map(|quarter| (quarter_palette(quarter), quarter_grain(quarter))),
         )
+        .chain([(PLASTERS, District::Midtown)])
         .collect();
+
+    // One table of every colour, shared by every facade material, so that a
+    // material is only a grain and a class.
+    let mut paint = [Vec4::ONE; super::facade::PAINT_SLOTS];
+    for (entry, color) in paint.iter_mut().zip(groups.iter().flat_map(|(c, _)| c)) {
+        *entry = color.to_linear().to_vec4();
+    }
+    let mut made: HashMap<Option<AssetId<Image>>, Vec<_>> = HashMap::default();
 
     let mut building = Vec::with_capacity(groups.len() * PALETTE_SIZE as usize * CLASS_COUNT);
     let mut plain = Vec::with_capacity(groups.len() * PALETTE_SIZE as usize);
@@ -658,33 +701,45 @@ pub fn build_assets(
             // The grain is the district's, but how it is dressed — scale, and
             // whether it is turned — belongs to the palette slot, so a street
             // of one district is not a street of one photograph.
-            let grain = super::facade::FacadeGrain::for_district(
+            let mut grain = super::facade::FacadeGrain::for_district(
                 library,
                 style,
                 grain_district,
                 slot,
                 detail.clone(),
             );
-            for (&class, (base, emissive, surface, normal)) in FacadeClass::ALL.iter().zip(&facades)
-            {
-                building.push(facades_out.add(super::facade::FacadeMaterial {
-                    base: StandardMaterial {
-                        base_color: color,
-                        base_color_texture: Some(base.clone()),
-                        emissive_texture: Some(emissive.clone()),
-                        // Dark until dusk; `timeofday::light_windows` drives it.
-                        emissive: LinearRgba::BLACK,
-                        metallic_roughness_texture: Some(surface.clone()),
-                        normal_map_texture: Some(normal.clone()),
-                        perceptual_roughness: 1.0,
-                        metallic: 1.0,
-                        ..default()
-                    },
-                    extension: grain.clone().for_class(class),
-                }));
-            }
+            grain.settings.paint = paint;
+            // The scan's colour map stands for the whole set: a set is trusted
+            // equally wherever it is worn.
+            let set = made
+                .entry(grain.color.as_ref().map(Handle::id))
+                .or_insert_with(|| {
+                    FacadeClass::ALL
+                        .iter()
+                        .zip(&facades)
+                        .map(|(&class, (base, emissive, surface, normal))| {
+                            facades_out.add(super::facade::FacadeMaterial {
+                                base: StandardMaterial {
+                                    base_color_texture: Some(base.clone()),
+                                    emissive_texture: Some(emissive.clone()),
+                                    // Dark until dusk; `timeofday::light_windows`
+                                    // drives it.
+                                    emissive: LinearRgba::BLACK,
+                                    metallic_roughness_texture: Some(surface.clone()),
+                                    normal_map_texture: Some(normal.clone()),
+                                    perceptual_roughness: 1.0,
+                                    metallic: 1.0,
+                                    ..default()
+                                },
+                                extension: grain.clone().for_class(class),
+                            })
+                        })
+                        .collect()
+                });
+            building.extend(set.iter().cloned());
         }
     }
+    let facade_materials = made.into_values().flatten().collect();
 
     // Painted stand-ins, made whether or not they end up used: the scanned
     // library decides per surface, and a set can be present for the pavement
@@ -797,6 +852,7 @@ pub fn build_assets(
             Plane3d::default().mesh().size(1.0, 1.0).build(),
         )),
         building,
+        facade_materials,
         plain,
         roof: roofs,
         kerb: materials.add(concrete_slab(
@@ -856,14 +912,13 @@ impl CityAssets {
         quarter: Option<Quarter>,
         palette: u8,
         class: FacadeClass,
-    ) -> Handle<super::facade::FacadeMaterial> {
-        let group = match quarter {
-            Some(quarter) => quarter_index(quarter),
-            None => district_index(district),
-        };
-        let slot = group * PALETTE_SIZE as usize + palette as usize;
+    ) -> (Handle<super::facade::FacadeMaterial>, MeshTag) {
+        let slot = paint_slot(district, quarter, palette);
         let i = slot * CLASS_COUNT + class.index();
-        self.building[i.min(self.building.len() - 1)].clone()
+        (
+            self.building[i.min(self.building.len() - 1)].clone(),
+            MeshTag::new(slot as u32),
+        )
     }
 
     /// The same colour as [`material_for`](Self::material_for), as plain paint.
@@ -880,17 +935,13 @@ impl CityAssets {
         quarter: Option<Quarter>,
         palette: u8,
     ) -> Handle<StandardMaterial> {
-        let group = match quarter {
-            Some(quarter) => quarter_index(quarter),
-            None => district_index(district),
-        };
-        let i = group * PALETTE_SIZE as usize + palette as usize;
+        let i = paint_slot(district, quarter, palette);
         self.plain[i.min(self.plain.len() - 1)].clone()
     }
 
     /// Every facade material, for the day/night cycle to light up.
     pub fn building_materials(&self) -> &[Handle<super::facade::FacadeMaterial>] {
-        &self.building
+        &self.facade_materials
     }
 
     /// A patch of lawn or of paving, tiled to suit something this wide.
@@ -1387,7 +1438,15 @@ fn spawn_building(
     let class = if uphill {
         FacadeClass::House
     } else {
-        FacadeClass::for_height(height)
+        // Counted storeys where somebody counted them. Not at the price of a
+        // door: a house of two storeys has no shopfront to walk in through, so
+        // an inn or a shop that low keeps the class its height gives it.
+        building
+            .portrait
+            .storeys
+            .and_then(|storeys| FacadeClass::for_storeys(storeys, height))
+            .filter(|class| class.has_shopfronts() || !building.kind.enterable())
+            .unwrap_or(FacadeClass::for_height(height))
     };
     let palette = if uphill {
         CASTLE_PALETTE
@@ -1414,7 +1473,9 @@ fn spawn_building(
     // origin, so all three measure the same distance and hand over to one
     // another on precisely the same metre — which is what Bevy needs before it
     // will dither one into the next instead of blinking between them.
-    let material = assets.material_for(district, site.quarter, palette, class);
+    //
+    // The tag is the colour. A wall spawned without it is painted slot zero.
+    let (material, paint) = assets.material_for(district, site.quarter, palette, class);
     let (near, far) = shell::ranges(ctx.lod_scale);
     // Which balconies and which awnings, from the building's own seed rather
     // than from a counter, for the same reason its roof is — unless the town
@@ -1726,6 +1787,7 @@ fn spawn_building(
                 .unwrap_or_else(|| ctx.shells.get(class, shell::Detail::Full, variant)),
         ),
         MeshMaterial3d(material.clone()),
+        paint.clone(),
         wall,
         VisibilityRange {
             start_margin: 0.0..0.0,
@@ -1737,6 +1799,7 @@ fn spawn_building(
         ChunkOf(chunk),
         Mesh3d(ctx.shells.get(class, shell::Detail::Coarse, variant)),
         MeshMaterial3d(material.clone()),
+        paint.clone(),
         wall,
         VisibilityRange {
             start_margin: shell::handover(near),
@@ -1787,6 +1850,7 @@ fn spawn_building(
         ChunkOf(chunk),
         Mesh3d(assets.stone_cube.clone()),
         MeshMaterial3d(material),
+        paint,
         wall,
         VisibilityRange {
             start_margin: shell::handover(far),
@@ -1867,6 +1931,7 @@ fn spawn_building(
             building.kind,
             core,
             building.roof,
+            building.portrait.front,
             rolls,
         )
     };
@@ -1878,6 +1943,7 @@ fn spawn_building(
             ctx.gables,
             &wall,
             seed,
+            building.portrait,
             center,
             frontage,
             throat,
@@ -1889,12 +1955,16 @@ fn spawn_building(
             ctx.lod_scale,
         )),
         super::roof::Roof::Gabled | super::roof::Roof::Hipped => {
-            let pitch = super::roof::Pitch::plain(
-                roof == super::roof::Roof::Hipped,
-                frontage,
-                throat,
-                height,
-            );
+            let pitch = if building.portrait.front == Some(super::citygen::Front::Gable) {
+                super::roof::Pitch::gable_on(frontage, throat, height)
+            } else {
+                super::roof::Pitch::plain(
+                    roof == super::roof::Roof::Hipped,
+                    frontage,
+                    throat,
+                    height,
+                )
+            };
             super::roof::spawn(
                 commands,
                 ctx.gables,
@@ -1911,6 +1981,25 @@ fn spawn_building(
             Some(pitch)
         }
     };
+
+    // The oriel of a house known to have one and no screen to hang it under;
+    // a screened house hangs its own.
+    if building.portrait.oriel == Some(true) && roof != super::roof::Roof::Screened {
+        super::gable::hang_oriel(
+            commands,
+            ctx.gables,
+            &wall,
+            seed,
+            center,
+            frontage,
+            throat,
+            height,
+            height + floor,
+            yaw,
+            chunk,
+            ctx.lod_scale,
+        );
+    }
 
     // And whether anybody has a fire going. On the roof rather than in front
     // of the building, so it is `plume`'s business and not the frontage's, but
@@ -2467,10 +2556,19 @@ mod tests {
                 }
             }
         }
+        // And the plasters only a known house wears, past both.
+        for plaster in PALETTE_SIZE..PALETTE_SIZE * 2 {
+            for class in FacadeClass::ALL {
+                let slot = paint_slot(District::Industrial, None, plaster);
+                assert!(seen.insert(slot * CLASS_COUNT + class.index()));
+            }
+        }
         assert_eq!(
             seen.len(),
-            (districts.len() + 2) * PALETTE_SIZE as usize * CLASS_COUNT
+            (districts.len() + 3) * PALETTE_SIZE as usize * CLASS_COUNT
         );
+        // And the shader's table has a row for every one of them.
+        assert_eq!(seen.len(), super::super::facade::PAINT_SLOTS * CLASS_COUNT);
     }
 
     #[test]

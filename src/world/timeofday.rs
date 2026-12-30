@@ -493,10 +493,10 @@ fn apply_sky(
 ///
 /// *Which* windows are lit is baked into each facade's emissive mask and never
 /// changes; only the strength moves. So a whole skyline coming up at dusk costs
-/// one pass over the eighty facade materials, not anything per building.
+/// one pass over a few dozen facade materials, not anything per building.
 ///
 /// The threshold matters: writing to a material re-uploads its uniform, and a
-/// continuous day/night ramp would otherwise re-upload all eighty every frame
+/// continuous day/night ramp would otherwise re-upload all of them every frame
 /// for a change too small to see.
 fn light_windows(
     clock: Res<TimeOfDay>,

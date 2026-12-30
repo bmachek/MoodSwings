@@ -1177,14 +1177,19 @@ pub fn tiles_normal() -> Image {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FacadeClass {
     House,
+    /// Three storeys over a shop: most of an old town. Never picked by height,
+    /// which cannot tell three tall storeys from four low ones — only where
+    /// somebody has counted. See [`FacadeClass::for_storeys`].
+    Townhouse,
     Lowrise,
     Midrise,
     Tower,
 }
 
 impl FacadeClass {
-    pub const ALL: [FacadeClass; 4] = [
+    pub const ALL: [FacadeClass; 5] = [
         FacadeClass::House,
+        FacadeClass::Townhouse,
         FacadeClass::Lowrise,
         FacadeClass::Midrise,
         FacadeClass::Tower,
@@ -1199,12 +1204,32 @@ impl FacadeClass {
         }
     }
 
+    /// The class of a wall whose storeys somebody has counted, or `None` where
+    /// the count is one no class is drawn with or does not fit the wall.
+    ///
+    /// Five is drawn as four: a row too few is a tall room, and a class of its
+    /// own is a texture set for a dozen houses. A count that would make its
+    /// storeys lower than a door or taller than a hall is somebody counting a
+    /// different part of the building than the one that was measured.
+    pub fn for_storeys(storeys: u8, height: f32) -> Option<Self> {
+        let class = match storeys {
+            2 => FacadeClass::House,
+            3 => FacadeClass::Townhouse,
+            4 | 5 => FacadeClass::Lowrise,
+            _ => return None,
+        };
+        (2.3..=5.6)
+            .contains(&(height / storeys as f32))
+            .then_some(class)
+    }
+
     pub fn index(self) -> usize {
         match self {
             FacadeClass::House => 0,
-            FacadeClass::Lowrise => 1,
-            FacadeClass::Midrise => 2,
-            FacadeClass::Tower => 3,
+            FacadeClass::Townhouse => 1,
+            FacadeClass::Lowrise => 2,
+            FacadeClass::Midrise => 3,
+            FacadeClass::Tower => 4,
         }
     }
 
@@ -1215,6 +1240,9 @@ impl FacadeClass {
     pub fn grid(self) -> (f32, f32) {
         match self {
             FacadeClass::House => (3.0, 2.0),
+            // Five across, as the class above: the door needs a middle bay —
+            // see `shell::door_column`.
+            FacadeClass::Townhouse => (5.0, 3.0),
             FacadeClass::Lowrise => (5.0, 4.0),
             FacadeClass::Midrise => (7.0, 9.0),
             FacadeClass::Tower => (9.0, 17.0),
@@ -1234,6 +1262,7 @@ impl FacadeClass {
     pub fn glazing(self) -> (f32, f32) {
         match self {
             FacadeClass::House => (0.46, 0.50),
+            FacadeClass::Townhouse => (0.50, 0.52),
             FacadeClass::Lowrise => (0.56, 0.52),
             FacadeClass::Midrise => (0.70, 0.56),
             // Curtain wall: glass edge to edge, hairline mullions.
@@ -1281,6 +1310,7 @@ impl FacadeClass {
     fn occupancy(self) -> f32 {
         match self {
             FacadeClass::House => 0.55,
+            FacadeClass::Townhouse => 0.50,
             FacadeClass::Lowrise => 0.45,
             FacadeClass::Midrise => 0.38,
             FacadeClass::Tower => 0.30,
@@ -1722,6 +1752,18 @@ mod tests {
     }
 
     #[test]
+    fn counted_storeys_are_the_storeys_drawn() {
+        for (storeys, rows) in [(2, 2.0), (3, 3.0), (4, 4.0)] {
+            let class = FacadeClass::for_storeys(storeys, storeys as f32 * 3.4).unwrap();
+            assert_eq!(class.grid().1, rows);
+        }
+        // Nobody lives in a storey a metre and a half high, nor in one of ten.
+        assert_eq!(FacadeClass::for_storeys(4, 6.0), None);
+        assert_eq!(FacadeClass::for_storeys(2, 20.0), None);
+        assert_eq!(FacadeClass::for_storeys(1, 4.0), None);
+    }
+
+    #[test]
     fn the_ground_storey_is_shops_and_the_ones_above_are_not() {
         // Sampled up the middle of the first bay: the shopfront has to be
         // taller than the pane above it, or it is just another window and the
@@ -1748,6 +1790,7 @@ mod tests {
         // shopfront turns a residential street into a high street.
         assert!(!FacadeClass::House.has_shopfronts());
         for class in [
+            FacadeClass::Townhouse,
             FacadeClass::Lowrise,
             FacadeClass::Midrise,
             FacadeClass::Tower,

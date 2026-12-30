@@ -32,6 +32,7 @@ import bevy_pbr::render::{
     pbr_fragment::pbr_input_from_standard_material,
     mesh_view_bindings::view,
     mesh_functions::get_world_from_local,
+    mesh_functions::get_tag,
 };
 
 @if(PREPASS_PIPELINE)
@@ -58,19 +59,21 @@ struct FacadeSettings {
     pane: vec4<f32>,
     // The same for the ground storey, which is a shopfront in most classes.
     ground: vec4<f32>,
+    // How each palette slot wears the grain. `x`: metres of wall covered by one
+    // repeat. `y`: how far the grain may modulate the wall's colour. `z`: how
+    // far its normal map may tilt the surface. `w`: above 0.5, the grain is
+    // sampled turned ninety degrees.
+    dress: array<vec4<f32>, 6>,
+    // Every wall colour in the city. A house says which is its own in its mesh
+    // tag, so that houses of different colours are still one draw.
+    paint: array<vec4<f32>, 48>,
     // Bays across a building face, and storeys up it.
     grid: vec2<f32>,
-    // Metres of wall covered by one repeat of the grain.
-    tile: f32,
-    // How far the grain is allowed to modulate the wall's colour.
-    strength: f32,
-    // How far its normal map is allowed to tilt the surface.
-    relief: f32,
-    // Above 0.5, the grain is sampled turned ninety degrees.
-    swap: f32,
 }
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> settings: FacadeSettings;
+// This wall's row of `settings.dress`, looked up once at the top of `fragment`.
+var<private> dressing: vec4<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(101) var grain_color: texture_2d<f32>;
 // The one sampler all five maps are read through. Metal allows sixteen in a
 // fragment stage and `StandardMaterial` has already spent most of them: one
@@ -172,8 +175,8 @@ fn dress(input: PbrInput, axes: Face, face_uv: vec2<f32>, instance_index: u32) -
     // Turning the grain a quarter turn is enough to stop two walls cut from the
     // same photograph reading as the same wall — cheaper than a second scan,
     // and it costs nothing per fragment.
-    var uv = plane / settings.tile;
-    if settings.swap > 0.5 {
+    var uv = plane / dressing.x;
+    if dressing.w > 0.5 {
         uv = uv.yx;
     }
 
@@ -215,19 +218,19 @@ fn dress(input: PbrInput, axes: Face, face_uv: vec2<f32>, instance_index: u32) -
     let grain = textureSample(grain_color, grain_sampler, uv).rgb;
     let average = textureSampleLevel(grain_color, grain_sampler, uv, 24.0).rgb;
     let mean = max(dot(average, vec3(0.3333)), 0.001);
-    let modulation = mix(vec3(1.0), grain / mean, settings.strength * wall);
+    let modulation = mix(vec3(1.0), grain / mean, dressing.y * wall);
     pbr_input.material.base_color = vec4(
         pbr_input.material.base_color.rgb * modulation,
         pbr_input.material.base_color.a,
     );
 
     var packed = textureSample(grain_normal, grain_sampler, uv).xyz * 2.0 - 1.0;
-    if settings.swap > 0.5 {
+    if dressing.w > 0.5 {
         // The relief has to turn with the colour, or the mortar shadows fall
         // across courses that are not there.
         packed = vec3(packed.y, packed.x, packed.z);
     }
-    let tilt = (tangent * packed.x + bitangent * packed.y) * settings.relief * wall;
+    let tilt = (tangent * packed.x + bitangent * packed.y) * dressing.z * wall;
     pbr_input.N = normalize(pbr_input.N + tilt);
 
     // The other two maps in the set, which were downloaded with the colour and
@@ -244,11 +247,11 @@ fn dress(input: PbrInput, axes: Face, face_uv: vec2<f32>, instance_index: u32) -
     // loudest cues that a surface is a material rather than a colour, and both
     // were sitting on disk.
     //
-    // Gated by `settings.strength` for the same reason as the colour: with no
+    // Gated by the grain's strength for the same reason as the colour: with no
     // download there is no set, an unbound texture reads white, and white is a
     // fully rough, fully unoccluded wall rather than a no-op. `for_district`
     // zeroes the strength in that case.
-    let scanned = settings.strength * wall;
+    let scanned = dressing.y * wall;
     let rough = textureSample(grain_rough, grain_sampler, uv).g;
     pbr_input.material.perceptual_roughness =
         mix(pbr_input.material.perceptual_roughness, rough, scanned);
@@ -357,7 +360,7 @@ fn weather_it(
     let run = textureSample(
         grain_color,
         grain_sampler,
-        vec2(plane.x * 0.75, plane.y / STREAK_STRETCH) / settings.tile,
+        vec2(plane.x * 0.75, plane.y / STREAK_STRETCH) / dressing.x,
     ).g;
     let streak = saturate((1.0 - run / mean) * 1.4);
 
@@ -785,7 +788,11 @@ fn fragment(vertex_output: VertexOutput, @builtin(front_facing) is_front: bool) 
     @if(!VERTEX_UVS)
     let face_uv = vec2(0.0);
 
+    let slot = min(get_tag(in.instance_index), 47u);
+    dressing = settings.dress[slot % 6u];
+
     var pbr_input = pbr_input_from_standard_material(in, is_front);
+    pbr_input.material.base_color *= settings.paint[slot];
     pbr_input.material.base_color = alpha_discard(
         pbr_input.material.flags,
         pbr_input.material.alpha_cutoff,

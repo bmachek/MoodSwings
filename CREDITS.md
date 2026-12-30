@@ -121,7 +121,8 @@ The *game* is not a derived database. Screenshots, recordings and the rendered
 world are Produced Works, which ODbL allows under any terms; the game's own
 code stays GPL-3.0-or-later as it always was.
 
-No addresses and no points of interest were taken; the seventy buildings a
+No points of interest were taken, and the only addresses are those of the listed
+houses in `tools/landshut-fronts.tsv` (see *Fronts*); the seventy buildings a
 person would walk across town to see keep their names, and the two thousand
 nine hundred that make up the street walls are anonymous. Where the map has
 no building, `world::streetside` invents one from the seed, and any
@@ -154,6 +155,27 @@ Adapted: `tools/bake-city.py --eaves` lays the model over the map's buildings
 and keeps one eaves height and one roof shape for each. None of the model's
 geometry is committed, and none of its addresses. The tiles are fetched by
 `tools/fetch-overture.py lod2`, and the notice is in the baked file's header.
+
+## Fronts — the list of monuments and its photographers
+
+What 351 listed houses of the old town look like from the street — how many
+storeys, what the gable does, whether an oriel hangs off it, and which of
+twelve plasters is nearest — is in `tools/landshut-fronts.tsv`, and
+`tools/bake-city.py --fronts` writes it into the baked file.
+
+The storeys come from the descriptions in the German Wikipedia's
+[Liste der Baudenkmäler in Landshut-Altstadt](https://de.wikipedia.org/wiki/Liste_der_Baudenkm%C3%A4ler_in_Landshut-Altstadt),
+by its authors, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.de),
+which follows the list of the Bayerisches Landesamt für Denkmalpflege. The rest
+was read by eye off the photographs that list links on Wikimedia Commons, nearly
+all of them taken by **Rufus46** and **Gliwi**
+([CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/deed.de)), who
+between them have stood in front of every house in the Altstadt. Which building
+an address belongs to was settled against the house numbers in OpenStreetMap,
+© OpenStreetMap contributors, ODbL.
+
+Facts were taken and nothing else: no sentence of the list and no photograph is
+in this repository or in the game, and the colours are the game's own.
 
 ## Software
 

@@ -1,0 +1,364 @@
+# How the listed houses of Landshut look from the street: what `tools/bake-city.py --fronts` reads.
+#
+# One line a house, tab separated: the number in the Bavarian list of monuments, the address,
+# a point inside the house (WGS84), and four facts -- storeys, what the front does at the top,
+# whether an oriel hangs off it, and the nearest of the game's twelve plasters. "-" is unknown.
+#
+# Storeys are from the descriptions in the German Wikipedia's "Liste der Baudenkmaeler in
+# Landshut-Altstadt" (CC BY-SA 4.0). Front, oriel and plaster were read by eye off the photographs that list links on
+# Wikimedia Commons, most of them by Rufus46 and Gliwi (CC BY-SA 3.0). No text and no
+# picture of either is in this repository. The point is the middle of the
+# building that carries the house number in OpenStreetMap (ODbL), taken only where the list's own
+# coordinate falls in that building or within eight metres of it; the rest are left out.
+# number	address	lat	lon	storeys	front	oriel	plaster
+D-2-61-000-27	Alte Bergstraße 145	48.531716	12.149044	3	Crenellated	no	Salmon
+D-2-61-000-28	Alte Bergstraße 146	48.531673	12.149211	2	Crenellated	yes	Ochre
+D-2-61-000-30	Alte Bergstraße 148	48.531591	12.149464	2	Curved	no	Salmon
+D-2-61-000-32	Alte Bergstraße 151	48.531473	12.149813	2	Gable	no	White
+D-2-61-000-34	Alte Bergstraße 157	48.531043	12.150314	2	Eaves	yes	Ochre
+D-2-61-000-35	Alte Bergstraße 158	48.530817	12.150596	3	Curved	no	White
+D-2-61-000-36	Alte Bergstraße 160	48.530355	12.150977	2	Eaves	no	Cream
+D-2-61-000-38	Alte Bergstraße 171	48.531296	12.150701	2	Gable	yes	White
+D-2-61-000-40	Altstadt 17	48.532946	12.149599	3	Eaves	no	White
+D-2-61-000-41	Altstadt 18, 20	48.533079	12.149727	3	Eaves	no	Ochre
+D-2-61-000-42	Altstadt 21	48.533201	12.149822	3	Curved	no	Brick
+D-2-61-000-43	Altstadt 22	48.533257	12.149799	3	Curved	no	Sage
+D-2-61-000-44	Altstadt 23	48.533310	12.149769	2	Gable	no	Ochre
+D-2-61-000-45	Altstadt 25	48.533536	12.149981	4	Crenellated	yes	Grey
+D-2-61-000-46	Altstadt 26	48.533611	12.149980	3	Stepped	no	Brick
+D-2-61-000-47	Altstadt 27	48.533730	12.149997	3	Curved	no	Cream
+D-2-61-000-48	Altstadt 28	48.533916	12.150075	4	Eaves	no	Taupe
+D-2-61-000-49	Altstadt 29	48.534140	12.150160	3	Eaves	no	Salmon
+D-2-61-000-50	Altstadt 30	48.534253	12.150234	5	Eaves	no	Ochre
+D-2-61-000-51	Altstadt 31	48.534307	12.150283	4	Curved	no	Blue
+D-2-61-000-52	Altstadt 32	48.534365	12.150306	4	Eaves	no	Brick
+D-2-61-000-53	Altstadt 33	48.534439	12.150258	3	Curved	no	Taupe
+D-2-61-000-54	Altstadt 68	48.535031	12.150585	3	Curved	no	Blue
+D-2-61-000-55	Altstadt 69	48.535142	12.150583	3	Stepped	no	Green
+D-2-61-000-56	Altstadt 70	48.535216	12.150705	4	Eaves	no	Cream
+D-2-61-000-57	Altstadt 71	48.535289	12.150740	4	Curved	no	Brick
+D-2-61-000-58	Altstadt 72	48.535397	12.150790	3	Eaves	no	White
+D-2-61-000-60	Altstadt 74	48.535594	12.150850	3	Curved	no	Taupe
+D-2-61-000-61	Altstadt 76	48.535770	12.150968	-	Eaves	no	Ochre
+D-2-61-000-62	Altstadt 77	48.535864	12.150818	4	Eaves	yes	Rose
+D-2-61-000-63	Altstadt 78	48.535930	12.151053	3	Eaves	no	Grey
+D-2-61-000-64	Altstadt 79	48.536278	12.150607	-	Eaves	no	White
+D-2-61-000-65	Altstadt 80	48.536293	12.151288	3	Stepped	no	Green
+D-2-61-000-66	Altstadt 81	48.536462	12.151146	3	Crenellated	no	Salmon
+D-2-61-000-68	Altstadt 85	48.536653	12.151501	3	Curved	no	Taupe
+D-2-61-000-69	Altstadt 86, 86a	48.536705	12.151524	3	Gable	no	Rose
+D-2-61-000-70	Altstadt 87	48.536798	12.151570	4	Eaves	no	Grey
+D-2-61-000-72	Altstadt 89	48.536995	12.151650	4	Stepped	no	Ochre
+D-2-61-000-73	Altstadt 90	48.537075	12.151694	3	Curved	no	Blue
+D-2-61-000-74	Altstadt 91	48.537151	12.151730	3	Curved	no	Taupe
+D-2-61-000-75	Altstadt 92	48.537218	12.151792	4	Gable	no	Grey
+D-2-61-000-76	Altstadt 93	48.537320	12.151767	3	Crenellated	no	Brick
+D-2-61-000-77	Altstadt 94, 95	48.537437	12.151945	4	Eaves	no	Cream
+D-2-61-000-78	Altstadt 97	48.538522	12.151615	3	Eaves	no	Sage
+D-2-61-000-79	Altstadt 102	48.538020	12.152176	3	Curved	no	Brick
+D-2-61-000-80	Altstadt 103	48.537960	12.152117	3	Crenellated	no	Sage
+D-2-61-000-81	Altstadt 104	48.537910	12.152067	3	Crenellated	no	Yellow
+D-2-61-000-82	Altstadt 105	48.537845	12.152005	3	Gable	no	Brick
+D-2-61-000-83	Altstadt 106	48.537775	12.151931	3	Crenellated	no	Blue
+D-2-61-000-84	Altstadt 107	48.537710	12.151823	2	Curved	no	Brick
+D-2-61-000-85	Altstadt 108	48.537656	12.151736	4	Curved	no	Sage
+D-2-61-000-86	Altstadt 178	48.532772	12.150277	3	Eaves	no	Ochre
+D-2-61-000-88	Altstadt 191	48.533119	12.150534	3	Curved	no	Cream
+D-2-61-000-89	Altstadt 192	48.533177	12.150498	3	Curved	no	Sage
+D-2-61-000-90	Altstadt 193	48.533234	12.150539	4	Curved	no	Sage
+D-2-61-000-91	Altstadt 194	48.533303	12.150426	3	Curved	no	Salmon
+D-2-61-000-92	Altstadt 195, 196, 197	48.533438	12.150494	3	Stepped	no	Taupe
+D-2-61-000-93	Altstadt 216	48.533683	12.150648	3	Crenellated	no	Ochre
+D-2-61-000-94	Altstadt 217	48.533833	12.150812	-	Curved	no	Rose
+D-2-61-000-95	Altstadt 218	48.533965	12.150706	3	Eaves	no	Cream
+D-2-61-000-96	Altstadt 252	48.534517	12.151028	3	Crenellated	no	Cream
+D-2-61-000-97	Altstadt 253	48.534590	12.150987	4	Eaves	no	Grey
+D-2-61-000-98	Altstadt 254	48.534637	12.151042	4	Eaves	no	Sage
+D-2-61-000-99	Altstadt 255	48.534689	12.151085	3	Stepped	no	Sage
+D-2-61-000-100	Altstadt 256	48.534746	12.151168	3	Gable	no	Salmon
+D-2-61-000-101	Altstadt 257	48.534821	12.151114	4	Gable	no	Ochre
+D-2-61-000-104	Altstadt 260	48.535061	12.151236	3	Eaves	no	Ochre
+D-2-61-000-105	Altstadt 261	48.535128	12.151273	3	Gable	no	Blue
+D-2-61-000-106	Altstadt 262	48.535176	12.151334	4	Stepped	no	Ochre
+D-2-61-000-108	Altstadt 296	48.535404	12.151470	4	Gable	no	Grey
+D-2-61-000-109	Altstadt 297	48.535505	12.151483	4	Curved	no	Grey
+D-2-61-000-110	Altstadt 298	48.535568	12.151490	4	Stepped	no	Brick
+D-2-61-000-111	Altstadt 299	48.535638	12.151573	3	Curved	no	Green
+D-2-61-000-113	Altstadt 315	48.536155	12.151988	-	Stepped	yes	Cream
+D-2-61-000-114	Altstadt 334	48.536474	12.152222	4	Eaves	no	Brick
+D-2-61-000-115	Altstadt 335	48.536582	12.152188	3	Curved	no	Cream
+D-2-61-000-116	Altstadt 336	48.536647	12.152200	4	Curved	no	Salmon
+D-2-61-000-117	Altstadt 337	48.536725	12.152253	4	Stepped	no	Ochre
+D-2-61-000-632	Altstadt 338	48.536813	12.152325	3	Stepped	no	Grey
+D-2-61-000-118	Altstadt 339	48.536879	12.152361	3	Stepped	no	Sage
+D-2-61-000-119	Altstadt 357, 359	48.537063	12.152481	4	Curved	no	Brick
+D-2-61-000-120	Altstadt 360	48.537213	12.152530	4	Eaves	no	Ochre
+D-2-61-000-121	Altstadt 362, 363	48.537464	12.152577	4	Eaves	no	Taupe
+D-2-61-000-122	Altstadt 365	48.537576	12.152601	3	Curved	no	Brick
+D-2-61-000-123	Altstadt 366	48.537637	12.152643	3	Gable	no	Ochre
+D-2-61-000-124	Altstadt 367	48.537757	12.152715	3	Curved	no	Green
+D-2-61-000-125	Altstadt 368	48.537802	12.152617	3	Crenellated	no	Cream
+D-2-61-000-126	Altstadt 369	48.537933	12.152753	3	Curved	no	Salmon
+D-2-61-000-128	Altstadt 389	48.538161	12.152692	3	Gable	no	Salmon
+D-2-61-000-129	Altstadt 390	48.538223	12.152591	3	Gable	no	Blue
+D-2-61-000-131	Altstadt 392	48.538400	12.152545	3	Curved	no	Blue
+D-2-61-000-135	Badstraße 3	48.537774	12.149413	2	Eaves	no	White
+D-2-61-000-136	Badstraße 4	48.537902	12.149045	3	Eaves	no	White
+D-2-61-000-139	Bauhofstraße 1	48.539183	12.154668	2	Eaves	no	Brick
+D-2-61-000-143	Bindergasse 489	48.534307	12.154512	2	Curved	no	Salmon
+D-2-61-000-144	Bindergasse 490	48.534317	12.154394	3	Gable	no	Ochre
+D-2-61-000-145	Bindergasse 491	48.534347	12.154263	2	Gable	no	Ochre
+D-2-61-000-146	Bindergasse 492	48.534377	12.154163	3	Curved	no	Sage
+D-2-61-000-147	Bindergasse 493	48.534386	12.154064	2	Gable	no	Yellow
+D-2-61-000-161	Dreifaltigkeitsplatz 1a	48.531798	12.148689	3	Eaves	yes	Cream
+D-2-61-000-164	Dreifaltigkeitsplatz 4	48.532027	12.148761	4	Crenellated	no	Salmon
+D-2-61-000-165	Dreifaltigkeitsplatz 5	48.532109	12.148776	4	Crenellated	no	Ochre
+D-2-61-000-166	Dreifaltigkeitsplatz 6	48.532172	12.148786	4	Crenellated	no	Brick
+D-2-61-000-167	Dreifaltigkeitsplatz 7	48.532239	12.148871	2	Curved	no	Yellow
+D-2-61-000-168	Dreifaltigkeitsplatz 8	48.532328	12.148858	3	Crenellated	no	Salmon
+D-2-61-000-169	Dreifaltigkeitsplatz 9	48.532368	12.148937	4	Curved	no	Sage
+D-2-61-000-170	Dreifaltigkeitsplatz 10	48.532400	12.149014	4	Curved	no	Cream
+D-2-61-000-171	Dreifaltigkeitsplatz 12	48.532654	12.149253	3	Crenellated	no	Brick
+D-2-61-000-172	Dreifaltigkeitsplatz 13	48.532738	12.149333	3	Curved	no	Blue
+D-2-61-000-173	Dreifaltigkeitsplatz 14	48.532777	12.149404	4	Curved	no	Brick
+D-2-61-000-174	Dreifaltigkeitsplatz 15	48.532870	12.149317	2	Curved	no	Cream
+D-2-61-000-175	Dreifaltigkeitsplatz 16	48.532888	12.149538	3	Eaves	no	Green
+D-2-61-000-177	Dreifaltigkeitsplatz 176	48.532180	12.149897	4	Eaves	no	Rose
+D-2-61-000-178	Dreifaltigkeitsplatz 177	48.532422	12.150281	3	Eaves	no	Yellow
+D-2-61-000-181	Fischergasse 658, 659	48.539292	12.150608	2	Eaves	no	Ochre
+D-2-61-000-182	Fischergasse 660	48.539318	12.150439	2	Eaves	no	Salmon
+D-2-61-000-183	Fischergasse 668	48.539434	12.150033	2	Curved	yes	Taupe
+D-2-61-000-184	Freyung 593, 596, 597, 601a	48.537076	12.158670	4	Eaves	no	Cream
+D-2-61-000-185	Freyung 601	48.536832	12.157655	2	Curved	no	White
+D-2-61-000-186	Freyung 602	48.536753	12.157499	4	Curved	no	Brick
+D-2-61-000-187	Freyung 603	48.536716	12.157409	4	Curved	no	Cream
+D-2-61-000-188	Freyung 606	48.536352	12.156726	2	Crenellated	no	White
+D-2-61-000-189	Freyung 607	48.536254	12.156644	3	Eaves	no	Ochre
+D-2-61-000-190	Freyung 610	48.536142	12.156335	2	Gable	no	White
+D-2-61-000-191	Freyung 612	48.535997	12.156105	3	Gable	no	Yellow
+D-2-61-000-192	Freyung 615	48.535792	12.155832	3	Eaves	no	Cream
+D-2-61-000-193	Freyung 616	48.535316	12.155808	2	Eaves	no	Brick
+D-2-61-000-196	Freyung 616a	48.535346	12.155675	2	Curved	no	Yellow
+D-2-61-000-194	Freyung 616b	48.535420	12.155609	2	Gable	no	Blue
+D-2-61-000-195	Freyung 618	48.535130	12.156131	2	Eaves	no	Yellow
+D-2-61-000-197	Freyung 619, 620	48.535284	12.156320	3	Curved	no	Grey
+D-2-61-000-198	Freyung 621	48.535359	12.156572	3	Curved	yes	Rose
+D-2-61-000-199	Freyung 622	48.535433	12.156687	3	Stepped	no	Sage
+D-2-61-000-200	Freyung 623	48.535479	12.156803	3	Curved	yes	Ochre
+D-2-61-000-201	Freyung 624	48.535544	12.156934	3	Curved	no	Rose
+D-2-61-000-202	Freyung 625	48.535604	12.157033	2	Curved	no	Sage
+D-2-61-000-204	Freyung 627	48.535745	12.157386	2	Gable	no	Taupe
+D-2-61-000-205	Freyung 629	48.535888	12.157712	2	Eaves	no	Cream
+D-2-61-000-207	Freyung 631	48.536786	12.159178	2	Eaves	no	White
+D-2-61-000-672	Grasgasse 320	48.536026	12.153143	3	Gable	-	-
+D-2-61-000-215	Grasgasse 321	48.536005	12.153231	2	Stepped	no	Green
+D-2-61-000-216	Grasgasse 322; Nähe Neustadt	48.535978	12.153339	4	Eaves	no	Cream
+D-2-61-000-218	Grasgasse 324, 325	48.536142	12.153510	3	Eaves	no	Brick
+D-2-61-000-219	Grasgasse 329	48.536326	12.152980	3	Gable	no	Yellow
+D-2-61-000-220	Grasgasse 330	48.536341	12.152889	3	Crenellated	no	Brick
+D-2-61-000-221	Grasgasse 333	48.536404	12.152491	3	Eaves	no	Ochre
+D-2-61-000-227	Harnischgasse 34	48.534346	12.149921	5	Eaves	no	Yellow
+D-2-61-000-228	Harnischgasse 36	48.534296	12.149503	3	Eaves	no	Ochre
+D-2-61-000-733	Heilig-Geist-Gasse 415	48.538600	12.153837	2	Eaves	no	Cream
+D-2-61-000-230	Herrngasse 375	48.537999	12.153450	2	Crenellated	no	Green
+D-2-61-000-231	Herrngasse 378	48.538272	12.154160	2	Curved	no	Sage
+D-2-61-000-235	Herrngasse 382	48.538263	12.153732	2	Gable	no	Rose
+D-2-61-000-238	Innere Münchener Straße 6	48.530594	12.147622	4	Eaves	yes	Ochre
+D-2-61-000-239	Innere Münchener Straße 8	48.530420	12.147472	3	Eaves	no	Yellow
+D-2-61-000-240	Innere Münchener Straße 10	48.530292	12.147263	3	Curved	yes	Ochre
+D-2-61-000-241	Innere Münchener Straße 25	48.529252	12.146393	3	Eaves	no	Grey
+D-2-61-000-242	Isargestade 726	48.539669	12.151338	3	Eaves	yes	Yellow
+D-2-61-000-243	Isargestade 729	48.539760	12.151813	2	Curved	no	Brick
+D-2-61-000-245	Isargestade 731	48.539847	12.152044	2	Curved	no	Cream
+D-2-61-000-246	Isargestade 732	48.539928	12.152145	3	Eaves	no	Grey
+D-2-61-000-247	Isargestade 733	48.539941	12.152309	2	Crenellated	no	Grey
+D-2-61-000-248	Isargestade 734	48.539996	12.152396	2	Curved	no	Ochre
+D-2-61-000-249	Isargestade 735	48.540018	12.152503	3	Curved	yes	Sage
+D-2-61-000-250	Isargestade 736	48.540095	12.152712	3	Eaves	no	Cream
+D-2-61-000-252	Isargestade 738	48.540220	12.153047	3	Eaves	no	Salmon
+D-2-61-000-253	Isargestade 742	48.540402	12.153533	3	Curved	no	Brick
+D-2-61-000-254	Isargestade 743	48.540480	12.153584	2	Curved	no	Sage
+D-2-61-000-257	Isarpromenade 3	48.536138	12.149535	1	Gable	no	Green
+D-2-61-000-258	Jodoksgasse 583	48.536915	12.156922	3	Eaves	no	Yellow
+D-2-61-000-259	Jodoksgasse 584	48.536718	12.156807	3	Eaves	no	Ochre
+D-2-61-000-260	Jodoksgasse 585	48.536821	12.157048	1	Gable	no	Green
+D-2-61-000-261	Jodoksgasse 586	48.536665	12.156871	3	Curved	yes	Grey
+D-2-61-000-262	Jodoksgasse 587	48.536762	12.157156	2	Curved	no	Yellow
+D-2-61-000-263	Jodoksgasse 588	48.536609	12.156939	3	Eaves	no	Ochre
+D-2-61-000-264	Jodoksgasse 588a	48.536556	12.157007	4	Eaves	no	Salmon
+D-2-61-000-265	Jodoksgasse 589	48.536683	12.157208	3	Crenellated	no	Brick
+D-2-61-000-266	Jodoksgasse 591	48.536611	12.157363	2	Gable	no	Sage
+D-2-61-000-272	Kirchgasse 226	48.534326	12.152350	3	Eaves	yes	Cream
+D-2-61-000-273	Kirchgasse 227	48.534350	12.152486	4	Eaves	no	Salmon
+D-2-61-000-274	Kirchgasse 228	48.534369	12.152604	3	Eaves	no	Green
+D-2-61-000-275	Kirchgasse 229	48.534388	12.152740	3	Curved	no	Yellow
+D-2-61-000-276	Kirchgasse 230	48.534369	12.152893	3	Eaves	no	Ochre
+D-2-61-000-277	Kirchgasse 231	48.534364	12.153013	3	Eaves	no	White
+D-2-61-000-278	Kirchgasse 232	48.534344	12.153124	3	Eaves	no	White
+D-2-61-000-279	Kirchgasse 234	48.534512	12.153397	3	Crenellated	no	Taupe
+D-2-61-000-280	Kirchgasse 236	48.534545	12.153272	3	Curved	no	Ochre
+D-2-61-000-281	Kirchgasse 237	48.534560	12.153171	2	Curved	no	Brick
+D-2-61-000-282	Kirchgasse 238	48.534580	12.153059	3	Crenellated	no	Sage
+D-2-61-000-283	Kirchgasse 239	48.534590	12.152950	3	Gable	no	Taupe
+D-2-61-000-284	Kirchgasse 240	48.534613	12.152848	3	Curved	no	Ochre
+D-2-61-000-285	Kirchgasse 241	48.534634	12.152740	3	Curved	no	Salmon
+D-2-61-000-286	Kirchgasse 242; Kirchgasse 243	48.534533	12.152457	2	Gable	no	Blue
+D-2-61-000-287	Kirchgasse 244	48.534491	12.152343	3	Curved	no	Ochre
+D-2-61-000-288	Kirchgasse 245	48.534468	12.152253	3	Eaves	no	Cream
+D-2-61-000-289	Kirchgasse 247	48.534423	12.152051	2	Eaves	no	Sage
+D-2-61-000-290	Kirchgasse 248	48.534514	12.152055	2	Stepped	no	Blue
+D-2-61-000-291	Kirchgasse 249	48.534699	12.151888	2	Curved	no	Ochre
+D-2-61-000-292	Kirchgasse 250	48.534620	12.152037	2	Crenellated	no	Grey
+D-2-61-000-293	Kirchgasse 251	48.534729	12.151619	4	Curved	no	Brick
+D-2-61-000-133	Klöpflgraben 3	48.530332	12.150217	2	Eaves	no	Grey
+D-2-61-000-298	Kolpingstraße 484a, 484b	48.534847	12.154888	3	Eaves	yes	Sage
+D-2-61-000-300	Kolpingstraße 484d	48.534644	12.155815	1	Eaves	no	Cream
+D-2-61-000-301	Kolpingstraße 484e	48.535000	12.155165	2	Eaves	no	Yellow
+D-2-61-000-302	Kolpingstraße 485	48.534560	12.154786	2	Eaves	no	Salmon
+D-2-61-000-303	Kolpingstraße 486	48.534476	12.154766	2	Curved	no	Grey
+D-2-61-000-304	Kolpingstraße 488	48.534289	12.154619	3	Curved	no	Cream
+D-2-61-000-296	Königsfeldergasse 509	48.535499	12.155350	2	Gable	no	Yellow
+D-2-61-000-305	Kramergasse 550	48.536378	12.155222	2	Curved	no	Brick
+D-2-61-000-306	Kramergasse 551	48.536341	12.155331	2	Gable	no	Cream
+D-2-61-000-307	Kramergasse 552	48.536289	12.155426	2	Curved	no	Sage
+D-2-61-000-308	Kramergasse 553	48.536260	12.155559	2	Gable	no	White
+D-2-61-000-310	Kramergasse 558	48.536263	12.155983	3	Eaves	no	Ochre
+D-2-61-000-311	Ländgasse 37, 38	48.534059	12.149466	3	Eaves	no	Green
+D-2-61-000-313	Ländgasse 43	48.533937	12.149241	3	Eaves	no	Rose
+D-2-61-000-314	Ländgasse 44	48.534018	12.149135	3	Curved	no	Ochre
+D-2-61-000-315	Ländgasse 49	48.534387	12.149176	3	Crenellated	no	Yellow
+D-2-61-000-316	Ländgasse 49a	48.534438	12.149211	3	Crenellated	no	Green
+D-2-61-000-317	Ländgasse 50	48.534579	12.149302	3	Eaves	no	Rose
+D-2-61-000-318	Ländgasse 51	48.534886	12.149512	3	Eaves	no	Ochre
+D-2-61-000-319	Ländgasse 109	48.537603	12.151661	3	Stepped	no	Brick
+D-2-61-000-320	Ländgasse 114	48.537344	12.151304	2	Gable	no	Sage
+D-2-61-000-321	Ländgasse 115	48.537252	12.151293	2	Gable	no	Grey
+D-2-61-000-324	Ländgasse 119	48.536971	12.150966	3	Gable	no	Cream
+D-2-61-000-639	Ländgasse 123	48.536775	12.150789	2	Eaves	no	Cream
+D-2-61-000-326	Ländgasse 124	48.536766	12.150545	4	Curved	no	White
+D-2-61-000-327	Ländgasse 125	48.536650	12.150595	3	Crenellated	no	Cream
+D-2-61-000-328	Ländgasse 126	48.536593	12.150496	3	Crenellated	no	Sage
+D-2-61-000-765	Ländgasse 130	48.536109	12.150024	2	Gable	no	Grey
+D-2-61-000-330	Ländgasse 134	48.535992	12.149761	3	Curved	yes	Salmon
+D-2-61-000-333	Ländtorplatz 3, 4, 5	48.534962	12.148013	3	Eaves	no	White
+D-2-61-000-334	Litschengasse 697	48.540825	12.150694	2	Stepped	no	Yellow
+D-2-61-000-335	Litschengasse 698	48.540955	12.150849	2	Eaves	no	Green
+D-2-61-000-336	Litschengasse 702	48.540766	12.151095	2	Gable	no	Cream
+D-2-61-000-250	Litschengasse 708	48.540905	12.152198	2	Eaves	no	Rose
+D-2-61-000-350	Marienplatz 7	48.536762	12.160585	3	Eaves	no	Yellow
+D-2-61-000-351	Marienplatz 8	48.536628	12.161136	3	Eaves	no	Yellow
+D-2-61-000-353	Marienplatz 11; Nähe Podewilsstraße	48.537658	12.160703	3	Eaves	no	Yellow
+D-2-61-000-356	Martinsfriedhof 223	48.533934	12.151709	2	Curved	no	Ochre
+D-2-61-000-357	Martinsfriedhof 224	48.533988	12.151910	2	Eaves	no	Salmon
+D-2-61-000-358	Martinsfriedhof 225	48.534206	12.152166	3	Eaves	no	Yellow
+D-2-61-000-359	Maximilianstraße 8, 9, 10	48.537413	12.157603	3	Eaves	no	White
+D-2-61-000-362	Mühlenstraße 3	48.538943	12.150493	2	Eaves	no	Salmon
+D-2-61-000-363	Nahensteig 181	48.532939	12.150657	3	Eaves	no	Cream
+D-2-61-000-364	Nahensteig 182	48.532870	12.150981	3	Crenellated	no	Ochre
+D-2-61-000-366	Nahensteig 186	48.532789	12.151504	2	Curved	no	Sage
+D-2-61-000-367	Nahensteig 187	48.532871	12.151608	2	Curved	no	Salmon
+D-2-61-000-368	Nahensteig 188	48.532846	12.151771	2	Gable	no	White
+D-2-61-000-369	Nahensteig 188d	48.532966	12.152050	-	Gable	no	White
+D-2-61-000-370	Nahensteig 189	48.533122	12.151432	3	Eaves	no	Yellow
+D-2-61-000-638	Neustadt 437	48.538077	12.154071	3	Crenellated	no	Grey
+D-2-61-000-372	Neustadt 438	48.537991	12.154152	3	Curved	no	Sage
+D-2-61-000-373	Neustadt 440	48.537850	12.154129	2	Stepped	no	Salmon
+D-2-61-000-375	Neustadt 443	48.537594	12.154034	2	Curved	no	Grey
+D-2-61-000-377	Neustadt 445	48.537433	12.154026	3	Curved	yes	Ochre
+D-2-61-000-378	Neustadt 446	48.537332	12.153988	3	Eaves	no	Brick
+D-2-61-000-380	Neustadt 452	48.536804	12.153886	3	Curved	no	Grey
+D-2-61-000-381	Neustadt 453	48.536611	12.153792	3	Eaves	no	Blue
+D-2-61-000-382	Neustadt 455	48.536397	12.153792	3	Curved	no	Blue
+D-2-61-000-384	Neustadt 458	48.536123	12.153751	4	Eaves	no	Yellow
+D-2-61-000-385	Neustadt 459	48.535939	12.153689	3	Stepped	no	Sage
+D-2-61-000-386	Neustadt 460	48.535867	12.153669	3	Curved	no	Rose
+D-2-61-000-387	Neustadt 461	48.535798	12.153645	3	Crenellated	no	Grey
+D-2-61-000-388	Neustadt 462	48.535732	12.153632	3	Gable	no	Brick
+D-2-61-000-691	Neustadt 466	48.535405	12.153569	2	Crenellated	no	Green
+D-2-61-000-389	Neustadt 467	48.535271	12.153492	3	Eaves	no	Ochre
+D-2-61-000-390	Neustadt 468	48.535112	12.153485	4	Eaves	no	Ochre
+D-2-61-000-391	Neustadt 470	48.534822	12.153474	3	Eaves	no	Blue
+D-2-61-000-393	Neustadt 480, 480a, 480b	48.534140	12.154262	3	Eaves	no	Rose
+D-2-61-000-394	Neustadt 494	48.534405	12.153939	3	Gable	no	Brick
+D-2-61-000-395	Neustadt 495	48.534491	12.153977	3	Eaves	no	Sage
+D-2-61-000-396	Neustadt 496	48.534614	12.154073	3	Eaves	no	Ochre
+D-2-61-000-397	Neustadt 497	48.534706	12.154034	2	Curved	no	Sage
+D-2-61-000-398	Neustadt 499	48.534851	12.154053	3	Curved	no	Blue
+D-2-61-000-399	Neustadt 500	48.534950	12.154083	3	Curved	no	Salmon
+D-2-61-000-402	Neustadt 503	48.535220	12.154160	2	Crenellated	no	Sage
+D-2-61-000-403	Neustadt 504	48.535321	12.154200	4	Gable	no	Taupe
+D-2-61-000-404	Neustadt 505	48.535447	12.154236	3	Curved	no	Salmon
+D-2-61-000-405	Neustadt 506	48.535597	12.154247	3	Eaves	no	Grey
+D-2-61-000-408	Neustadt 516	48.535967	12.154330	3	Crenellated	no	Sage
+D-2-61-000-409	Neustadt 517	48.536063	12.154414	3	Eaves	no	Ochre
+D-2-61-000-410	Neustadt 520	48.536363	12.154424	3	Curved	no	Ochre
+D-2-61-000-411	Neustadt 522	48.536584	12.154666	3	Curved	no	Salmon
+D-2-61-000-412	Neustadt 523	48.536751	12.154604	3	Curved	no	Ochre
+D-2-61-000-413	Neustadt 524	48.536826	12.154530	2	Gable	no	Salmon
+D-2-61-000-415	Neustadt 526	48.536961	12.154573	3	Curved	no	Grey
+D-2-61-000-416	Neustadt 527	48.537038	12.154560	3	Crenellated	yes	Cream
+D-2-61-000-443	Postplatz 395, 396, 397	48.539180	12.153143	3	Eaves	no	Cream
+D-2-61-000-449	Regierungsplatz 539, Nähe Neustadt	48.537379	12.155330	3	Curved	no	Ochre
+D-2-61-000-451	Regierungsplatz 542	48.537017	12.155559	2	Curved	no	Ochre
+D-2-61-000-453	Regierungsplatz 542a	48.537087	12.155637	2	Eaves	no	Yellow
+D-2-61-000-455	Regierungsstraße 544	48.536877	12.155442	2	Curved	no	Rose
+D-2-61-000-456	Regierungsstraße 545	48.536817	12.155273	3	Curved	no	Grey
+D-2-61-000-457	Regierungsstraße 562	48.536495	12.155364	3	Eaves	no	Green
+D-2-61-000-458	Regierungsstraße 563	48.536575	12.155396	3	Curved	no	Blue
+D-2-61-000-459	Regierungsstraße 564	48.536592	12.155508	4	Curved	no	Brick
+D-2-61-000-460	Regierungsstraße 565	48.536627	12.155607	2	Crenellated	no	Ochre
+D-2-61-000-461	Regierungsstraße 566	48.536656	12.155715	3	Gable	no	Sage
+D-2-61-000-464	Regierungsstraße 570	48.536734	12.156297	2	Crenellated	no	Salmon
+D-2-61-000-466	Regierungsstraße 572, 573	48.536841	12.156505	3	Eaves	yes	Grey
+D-2-61-000-467	Regierungsstraße 574	48.536799	12.156688	3	Eaves	yes	Rose
+D-2-61-000-469	Richard-Schirrmann-Weg 6	48.530855	12.149037	2	Eaves	no	Blue
+D-2-61-000-787	Rochusgasse 426	48.539156	12.154448	2	Gable	no	White
+D-2-61-000-470	Rosengasse 342	48.536712	12.152927	2	Curved	no	Cream
+D-2-61-000-471	Rosengasse 343	48.536765	12.153070	3	Curved	no	Brick
+D-2-61-000-472	Rosengasse 344, 345	48.536699	12.153150	3	Curved	no	Grey
+D-2-61-000-473	Rosengasse 346	48.536674	12.153337	3	Gable	no	White
+D-2-61-000-474	Rosengasse 347	48.536680	12.153504	3	Gable	no	Ochre
+D-2-61-000-475	Rosengasse 348	48.536808	12.153679	2	Eaves	no	Yellow
+D-2-61-000-476	Rosengasse 351	48.536951	12.153306	3	Curved	no	Blue
+D-2-61-000-477	Rosengasse 352	48.536969	12.153215	3	Curved	no	Salmon
+D-2-61-000-478	Rosengasse 354	48.537041	12.153052	3	Eaves	no	Yellow
+D-2-61-000-479	Schirmgasse 264	48.535009	12.151676	3	Gable	no	Yellow
+D-2-61-000-795	Schirmgasse 266	48.534971	12.151941	2	Eaves	no	Sage
+D-2-61-000-480	Schirmgasse 268	48.535008	12.152181	3	Eaves	no	Cream
+D-2-61-000-481	Schirmgasse 270	48.534949	12.152422	4	Gable	no	Sage
+D-2-61-000-482	Schirmgasse 271	48.534916	12.152547	3	Eaves	no	Ochre
+D-2-61-000-483	Schirmgasse 272	48.534924	12.152661	3	Eaves	no	Salmon
+D-2-61-000-484	Schirmgasse 275	48.534948	12.152991	4	Eaves	no	Yellow
+D-2-61-000-485	Schirmgasse 276	48.534944	12.153142	3	Eaves	no	Cream
+D-2-61-000-486	Schirmgasse 277	48.534922	12.153243	2	Crenellated	no	Ochre
+D-2-61-000-487	Schirmgasse 278	48.534947	12.153363	3	Eaves	no	Ochre
+D-2-61-000-488	Schirmgasse 280	48.535138	12.153059	2	Gable	no	Brick
+D-2-61-000-489	Schloßgasse 166	48.530650	12.151320	3	Eaves	no	Blue
+D-2-61-000-513	Spiegelgasse 199	48.533546	12.151361	2	Gable	no	Cream
+D-2-61-000-514	Spiegelgasse 200	48.533548	12.151447	2	Gable	no	Salmon
+D-2-61-000-515	Spiegelgasse 207	48.533931	12.152423	2	Eaves	no	White
+D-2-61-000-517	Spiegelgasse 214	48.533919	12.151577	3	Gable	no	Cream
+D-2-61-000-518	Spiegelgasse 215	48.533722	12.151351	2	Eaves	no	White
+D-2-61-000-519	Steckengasse 290a	48.535424	12.152832	3	Gable	no	Yellow
+D-2-61-000-520	Steckengasse 304	48.535439	12.153402	3	Eaves	no	Ochre
+D-2-61-000-521	Steckengasse 305	48.535521	12.153353	2	Crenellated	no	Brick
+D-2-61-000-523	Steckengasse 308	48.535658	12.152916	3	Gable	no	Brick
+D-2-61-000-525	Steckengasse 311	48.535834	12.152395	-	Gable	no	Ochre
+D-2-61-000-527	Theaterstraße 59, 60	48.534929	12.149904	3	Eaves	yes	Cream
+D-2-61-000-528	Theaterstraße 61	48.535030	12.149694	4	Eaves	yes	White
+D-2-61-000-529	Theaterstraße 62	48.535077	12.149582	4	Eaves	yes	Grey
+D-2-61-000-530	Theaterstraße 66	48.535097	12.150037	3	Curved	no	Salmon
+D-2-61-000-531	Theaterstraße 67	48.534958	12.150477	4	Eaves	yes	Ochre
+D-2-61-000-539	Zweibrückenstraße 674	48.539619	12.150905	3	Eaves	no	Rose
+D-2-61-000-540	Zweibrückenstraße 675	48.539689	12.150909	3	Eaves	no	Sage
+D-2-61-000-541	Zweibrückenstraße 677	48.539838	12.150725	2	Curved	no	Yellow
+D-2-61-000-542	Zweibrückenstraße 680	48.540067	12.150584	3	Curved	no	Sage
+D-2-61-000-543	Zweibrückenstraße 681	48.540137	12.150551	3	Curved	no	Ochre
+D-2-61-000-544	Zweibrückenstraße 682	48.540178	12.150516	2	Crenellated	no	Grey
+D-2-61-000-546	Zweibrückenstraße 684	48.540298	12.150344	3	Eaves	no	Cream
+D-2-61-000-547	Zweibrückenstraße 685	48.540555	12.150015	3	Curved	yes	Grey
+D-2-61-000-548	Zweibrückenstraße 717	48.540443	12.150777	3	Eaves	no	Yellow
+D-2-61-000-549	Zweibrückenstraße 718	48.540338	12.150862	3	Eaves	no	Blue
+D-2-61-000-550	Zweibrückenstraße 720	48.540251	12.150922	3	Eaves	no	Cream
+D-2-61-000-552	Zweibrückenstraße 725	48.539793	12.151346	2	Crenellated	no	White
+D-2-61-000-553	Zwerggasse 291	48.535350	12.152222	-	Eaves	no	Ochre

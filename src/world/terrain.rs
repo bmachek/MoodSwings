@@ -698,6 +698,7 @@ mod tests {
                 roof: None,
                 ground: 40.0,
                 annex: false,
+                portrait: Default::default(),
                 name: None,
             }],
             vacants: Vec::new(),

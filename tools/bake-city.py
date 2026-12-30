@@ -10,6 +10,7 @@ Usage:
         --buildings-parquet <overture.parquet> --dem <copernicus.tif>
     tools/bake-city.py --relabel <atlas.ron>      # re-apply the register only
     tools/bake-city.py --eaves <atlas.ron> <lod2.gml>...  # measured eaves and roofs
+    tools/bake-city.py --fronts <atlas.ron> tools/landshut-fronts.tsv  # the listed houses' faces
 
 What comes out is a `world::atlas::Atlas` in RON: the streets, each a
 polyline in *metres* about the extract's own centre with a width and a class;
@@ -2401,12 +2402,13 @@ def write_ron(path, name, centre, streets, buildings, waters, grounds, relief, p
                 "(c) Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS\n"
                 "// by the European Union and ESA; all rights reserved.\n"
             )
-        out.write("// Do not edit by hand: rerun the fetch and the bake. Four modes change\n")
+        out.write("// Do not edit by hand: rerun the fetch and the bake. Five modes change\n")
         out.write("// one thing each in a file this bake wrote, by line surgery:\n")
         out.write("//   --relabel <atlas>                what the landmark register says a name is\n")
         out.write("//   --reflag  <atlas> <roads.json>   which streets are one-way or closed to cars\n")
         out.write("//   --rename  <atlas> <built.json>   the names and kinds the OSM building tags carry\n")
         out.write("//   --eaves   <atlas> <lod2.gml>...  how high the walls really stand, and the roofs\n")
+        out.write("//   --fronts  <atlas> <register.tsv> what the listed houses look like from the street\n")
         out.write("(\n")
         out.write(f'    name: "{name}",\n')
         out.write(f"    centre: ({lat0}, {lon0}),\n")
@@ -2501,7 +2503,8 @@ EAVES_LINE = re.compile(
     r"frontage: (?P<frontage>[\d.]+), depth: (?P<depth>[\d.]+), .*?"
     r"group: Some\((?P<group>\d+)\), area: [\d.]+, )"
     r"roof: (?P<roof>Some\(\w+\)|None), levels: (?P<levels>Some\(\d+\)|None)"
-    r"(?:, eaves: Some\([\d.]+\))?\),$"
+    r"(?P<eaves>, eaves: Some\([\d.]+\))?"
+    r"(?P<face>(?:, (?:front|oriel|plaster|faces): Some\([-\w.]+\))*)\),$"
 )
 
 
@@ -3197,7 +3200,7 @@ def eaves(path, tiles):
             if roof == "None" and shape:
                 roof = f"Some({shape})"
                 roofed[shape] += 1
-            lines[index] = f"{m['head']}roof: {roof}, levels: {m['levels']}, eaves: Some({gutter})),"
+            lines[index] = f"{m['head']}roof: {roof}, levels: {m['levels']}, eaves: Some({gutter}){m['face']}),"
 
     out = "\n".join(lines)
     if EAVES_CREDIT not in out:
@@ -3208,6 +3211,180 @@ def eaves(path, tiles):
     os.replace(temp, path)
     print(f"{measured} of {len(groups)} buildings measured against {len(surveyed)} surveyed; "
           f"roofs filled in: {dict(roofed.most_common())}", file=sys.stderr)
+
+
+# ---------------------------------------------------------------- fronts ----
+
+FRONTS = ("Eaves", "Gable", "Stepped", "Curved", "Crenellated")
+PLASTERS = ("Ochre", "Salmon", "Cream", "Sage", "Rose", "Blue",
+            "White", "Grey", "Brick", "Taupe", "Green", "Yellow")
+FRONTS_CREDIT = (
+    "// Storeys, fronts, oriels and plaster of the listed houses from tools/landshut-fronts.tsv: read off the\n"
+    "// German Wikipedia's list of monuments (CC BY-SA 4.0) and the photographs it links. See CREDITS.md.\n"
+)
+
+
+# How far a house may stand from the street of its own address, in metres from
+# the middle of the part nearest it, before the address is no help: a back
+# building numbered after a street it does not touch.
+FRONTS_REACH = 45.0
+# And how wide a gap between two runs of one street is still that street. The
+# Altstadt is broken for fifty-eight metres where the merge took a square out
+# of it, and the houses along the gap are numbered in it all the same.
+FRONTS_GAP = 80.0
+STREET_LINE = re.compile(r'^\s*\(name: "(?P<name>[^"]+)", width: .*?points: \[(?P<points>[^\]]*)\]')
+
+
+def fronts(path, register):
+    """Writes what the listed houses look like from the street onto an atlas.
+
+    Line surgery like the other four, and the same contract: it reads the
+    register, never its own output, so a second run writes the same file.
+
+    `levels` is *filled* and never overruled, as `roof` is in `eaves`: a mapper
+    who counted storeys stood in front of the house too. The others are
+    fields nothing else writes, so the register owns them outright -- a house
+    taken off it loses them on the next run.
+
+    ## Which side is the front
+
+    The address says. A plot in the old town runs from one street through to
+    the lane behind, and the middle of it is as often nearer the lane: left to
+    the runtime's nearest carriageway, one listed house in three showed its
+    gable to the bins. So the front goes on the part nearest the street the
+    house is numbered in, `faces` is the way from there to that street, and
+    every other part gets `Eaves`. An address in a street the atlas does not
+    name leaves the front on the largest part and the side to the runtime.
+
+    A house is found by the point the register gives for it, which has to lie
+    in exactly one building. The doubt was all dealt with when the register was
+    made; here a point that finds nothing means the footprints have moved under
+    it, and that is reported rather than reached for.
+    """
+    with open(path, encoding="utf-8") as atlas:
+        text = atlas.read()
+    centre = re.search(r"^\s*centre: \(([-\d.]+), ([-\d.]+)\),$", text, re.M)
+    if not centre:
+        sys.exit(f"{path} does not look like a baked atlas")
+    lat0, lon0 = float(centre[1]), float(centre[2])
+
+    lines = text.split("\n")
+    groups = collections.defaultdict(list)
+    first = lines.index("    buildings: [") + 1
+    for index in range(first, len(lines)):
+        if lines[index].startswith("    ]"):
+            break
+        m = EAVES_LINE.match(lines[index])
+        if not m:
+            sys.exit(f"cannot read a building back: {lines[index][:90]}")
+        groups[m["group"]].append((index, m))
+    keys = list(groups)
+    shapes = [
+        unary_union([
+            rectangle_of({
+                "centre": (float(m["x"]), float(m["z"])),
+                "yaw": float(m["yaw"]),
+                "frontage": float(m["frontage"]),
+                "depth": float(m["depth"]),
+            })
+            for _, m in groups[key]
+        ])
+        for key in keys
+    ]
+    tree = shapely.STRtree(shapes)
+
+    streets = collections.defaultdict(list)
+    for line in lines[:first]:
+        m = STREET_LINE.match(line)
+        points = [
+            tuple(map(float, p)) for p in re.findall(r"\(([-\d.]+),([-\d.]+)\)", m["points"])
+        ] if m else []
+        if len(points) > 1:
+            streets[m["name"]].append(shapely.geometry.LineString(points))
+
+    for runs in streets.values():
+        ends = [(i, shapely.geometry.Point(end)) for i, run in enumerate(runs)
+                for end in (run.coords[0], run.coords[-1])]
+        for i, end in ends:
+            other = min((e for j, e in ends if j != i), key=end.distance, default=None)
+            if other is not None and 0.0 < end.distance(other) <= FRONTS_GAP:
+                runs.append(shapely.geometry.LineString([end, other]))
+
+    known, lost, total, turned = {}, [], 0, 0
+    with open(register, encoding="utf-8") as rows:
+        for row in rows:
+            if row.startswith("#") or not row.strip():
+                continue
+            total += 1
+            number, address, lat, lon, storeys, front, oriel, plaster = row.rstrip("\n").split("\t")
+            if front not in FRONTS + ("-",) or plaster not in PLASTERS + ("-",):
+                sys.exit(f"{number}: no such front or plaster: {front}, {plaster}")
+            at = shapely.geometry.Point(project(float(lat), float(lon), lat0, lon0))
+            under = tree.query(at, predicate="within")
+            if len(under) != 1 or keys[under[0]] in known:
+                lost.append(address)
+                continue
+            members = groups[keys[under[0]]]
+            street = shapely.union_all(streets.get(re.match(r"\D*", address)[0].strip(), []))
+            at_street, faces = 0, "-"
+            if not street.is_empty:
+                middles = [shapely.geometry.Point(float(m["x"]), float(m["z"])) for _, m in members]
+                boxes = [
+                    rectangle_of({
+                        "centre": (float(m["x"]), float(m["z"])),
+                        "yaw": float(m["yaw"]),
+                        "frontage": float(m["frontage"]),
+                        "depth": float(m["depth"]),
+                    })
+                    for _, m in members
+                ]
+                # The largest part within a step of the building's own street
+                # line: a porch is nearer the street and is not the front.
+                away = [box.distance(street) for box in boxes]
+                at_street = next(i for i, d in enumerate(away) if d <= min(away) + 1.5)
+                middle = middles[at_street]
+                foot = shapely.ops.nearest_points(street, middle)[0]
+                if 0.0 < middle.distance(foot) <= FRONTS_REACH:
+                    faces = f"{math.atan2(foot.x - middle.x, foot.y - middle.y):.2f}"
+                    turned += 1
+                else:
+                    at_street = 0
+            known[keys[under[0]]] = (storeys, [
+                "".join(
+                    f", {field}: Some({value})"
+                    for field, value in (
+                        ("front", front if i == at_street or front == "-" else "Eaves"),
+                        ("oriel", {"yes": str(i == at_street).lower(), "no": "false"}.get(oriel, "-")),
+                        ("plaster", plaster),
+                        ("faces", faces if i == at_street else "-"),
+                    )
+                    if value != "-"
+                )
+                for i in range(len(members))
+            ])
+
+    counted = 0
+    for key, members in groups.items():
+        storeys, faces = known.get(key, ("-", [""] * len(members)))
+        fill = storeys != "-" and members[0][1]["levels"] == "None"
+        counted += fill
+        for (index, m), face in zip(members, faces):
+            levels = f"Some({storeys})" if fill else m["levels"]
+            lines[index] = (
+                f"{m['head']}roof: {m['roof']}, levels: {levels}{m['eaves'] or ''}{face}),"
+            )
+
+    out = "\n".join(lines)
+    if FRONTS_CREDIT not in out:
+        out = out.replace("// Do not edit by hand", FRONTS_CREDIT + "// Do not edit by hand", 1)
+    temp = path + ".part"
+    with open(temp, "w", encoding="utf-8") as f:
+        f.write(out)
+    os.replace(temp, path)
+    print(f"{len(known)} of {total} listed houses found, {turned} turned to the street of their "
+          f"address; storeys filled in on {counted}", file=sys.stderr)
+    if lost:
+        print("  not found, or not alone: " + "; ".join(lost), file=sys.stderr)
 
 
 # ------------------------------------------------------------------ main ----
@@ -3233,6 +3410,11 @@ def main():
     # had measured. See `eaves`.
     if len(sys.argv) >= 4 and sys.argv[1] == "--eaves":
         eaves(sys.argv[2], sys.argv[3:])
+        return
+    # And the one that needs nothing but the register beside this script, for
+    # the houses somebody has looked at. See `fronts`.
+    if len(sys.argv) == 4 and sys.argv[1] == "--fronts":
+        fronts(sys.argv[2], sys.argv[3])
         return
     ap = argparse.ArgumentParser(description="Bake a town's map data into an atlas the game can build.")
     ap.add_argument("source", help="an Overpass roads dump, or with --from-ron a baked atlas")
