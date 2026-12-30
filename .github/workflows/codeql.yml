@@ -1,13 +1,14 @@
 name: CodeQL
 
+# Weekly, not per pull request. It used to run three jobs on every push to a
+# pull request and the same three again on the merge, ten minutes of it Rust,
+# on runner slots every repository on the account shares. The price is that a
+# finding turns up within a week of the merge rather than before it; dispatch
+# this on a branch that deserves the look sooner.
 on:
-  push:
-    branches: [main]
-  pull_request:
   schedule:
-    # Mondays, before the working week. A scheduled run is not redundant with
-    # the pull-request one: CodeQL ships new queries continuously, so the same
-    # unchanged code is worth re-analysing against a newer ruleset.
+    # Mondays, before the working week. CodeQL ships new queries continuously,
+    # so even unchanged code is worth re-analysing against a newer ruleset.
     - cron: "23 6 * * 1"
   workflow_dispatch:
 
@@ -47,9 +48,9 @@ jobs:
           # linter, no formatter, no test. This is the only automated reader it
           # has.
           - language: python
-          # The workflows analyse themselves. Worth having because everything
-          # here is `pull_request`-triggered, where a careless expression
-          # interpolated into a `run:` block is a script injection from a fork.
+          # The workflows analyse themselves. Worth having because `ci.yml` is
+          # `pull_request`-triggered, where a careless expression interpolated
+          # into a `run:` block is a script injection from a fork.
           - language: actions
     steps:
       - uses: actions/checkout@v7

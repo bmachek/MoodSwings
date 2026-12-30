@@ -12,6 +12,7 @@ AGENTS.md's *Read before you touch* for every other agent. Moved out of
 the always-loaded instructions because it only matters here. -->
 
 ```sh
+gh workflow run platforms.yml              # Windows and macOS tests; CI itself is Linux only
 git tag v0.1.0 && git push origin v0.1.0   # the tag must match Cargo.toml's version
 ```
 
