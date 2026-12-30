@@ -282,7 +282,8 @@ pub fn decide(
             RoofShape::Gabled if screened => Roof::Screened,
             RoofShape::Gabled => Roof::Gabled,
             // One slope over a box needs a wall shape this kit does not have;
-            // two of them in the whole of Landshut are not worth a mesh.
+            // the hundred or so the survey finds in Landshut are nearly
+            // all lean-tos, and flat is what a lean-to looks like from below.
             RoofShape::Skillion => Roof::Flat,
         };
     }

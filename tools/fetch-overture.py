@@ -4,6 +4,7 @@
     tools/fetch-overture.py buildings --release 2026-08-19.0 \\
         --bbox 12.130 48.520 12.175 48.555 --out data/landshut_buildings.parquet
     tools/fetch-overture.py dem --bbox 12.130 48.520 12.175 48.555 --out-dir data
+    tools/fetch-overture.py lod2 --bbox 12.130 48.520 12.175 48.555 --out-dir data
 
 Both live in Amazon S3 buckets that answer plain HTTPS, so this needs no SDK,
 no credentials and no region configuration -- `urllib` and `pyarrow` are the
@@ -65,8 +66,15 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+import utm32
+
 OVERTURE = "https://overturemaps-us-west-2.s3.us-west-2.amazonaws.com/"
 COPERNICUS = "https://copernicus-dem-30m.s3.amazonaws.com/"
+# Bavaria's survey, its 3D building model at level of detail 2: CC BY 4.0,
+# (c) Bayerische Vermessungsverwaltung. Two-kilometre CityGML tiles named by
+# the kilometres of their south-west corner in UTM zone 32.
+BAVARIA = "https://download1.bayernwolke.de/a/lod2/citygml/"
+BAVARIA_TILE = 2
 
 # The columns the bake reads, plus the ones a future bake plausibly will.
 # Anything not in the file's schema is skipped rather than failed on: the
@@ -309,6 +317,34 @@ def dem(args):
         print(path)
 
 
+def lod2(args):
+    """The Bavarian building model's tiles that a window touches.
+
+    Whole tiles, up to a hundred megabytes each: there is no asking for less.
+    One that is already there is kept, so a rerun costs nothing.
+    """
+    west, south, east, north = args.bbox
+    corners = [utm32.from_degrees(lat, lon) for lat in (south, north) for lon in (west, east)]
+    size = BAVARIA_TILE * 1000.0
+
+    def span(values):
+        return range(int(min(values) // size), int(max(values) // size) + 1)
+
+    os.makedirs(args.out_dir, exist_ok=True)
+    for x in span([c[0] for c in corners]):
+        for y in span([c[1] for c in corners]):
+            name = f"{x * BAVARIA_TILE}_{y * BAVARIA_TILE}.gml"
+            out = os.path.join(args.out_dir, name)
+            if not os.path.exists(out):
+                body, _ = fetch(BAVARIA + name)
+                with open(out + ".part", "wb") as f:
+                    f.write(body)
+                os.replace(out + ".part", out)
+            print(f"{name}: {os.path.getsize(out) / 1e6:.0f} MB", file=sys.stderr)
+            # One per line on stdout, as `dem` does.
+            print(out)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="what", required=True)
@@ -329,6 +365,12 @@ def main():
                    metavar=("WEST", "SOUTH", "EAST", "NORTH"))
     d.add_argument("--out-dir", required=True)
     d.set_defaults(run=dem)
+
+    m = sub.add_parser("lod2", help="Bavaria's LoD2 building model tiles covering a window")
+    m.add_argument("--bbox", nargs=4, type=float, required=True,
+                   metavar=("WEST", "SOUTH", "EAST", "NORTH"))
+    m.add_argument("--out-dir", required=True)
+    m.set_defaults(run=lod2)
 
     args = ap.parse_args()
     args.run(args)

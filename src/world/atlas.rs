@@ -248,7 +248,18 @@ pub struct Footprint {
     /// Storeys the mappers counted, where they counted them.
     #[serde(default)]
     pub levels: Option<u8>,
+    /// How high the walls stand, in metres, off the Bavarian survey's building
+    /// model (`tools/bake-city.py --eaves`). Not `height`, which is whatever a
+    /// mapper meant by it — ridge, eaves or a storey count times a constant.
+    /// `None` where the survey has no such building.
+    #[serde(default)]
+    pub eaves: Option<f32>,
 }
+
+/// The lowest wall the game will stand a roof on, whatever the survey says: a
+/// ground storey with a door in it. Some of what the map calls a building is a
+/// carport two and a half metres to the gutter.
+const LOWEST_EAVES: f32 = 3.0;
 
 /// A river, a stream or a mill race.
 #[derive(Debug, Clone, Deserialize)]
@@ -717,15 +728,27 @@ pub fn footprints(
         // hundred houses in the north. Roll first, then decide, and the stream
         // depends only on how many buildings there are.
         let rolled = rng.random_range(low..high);
-        let height = first
-            .height
-            .map(|metres| {
+        //
+        // A surveyed eaves comes before all of it, and outside the clamp: the
+        // clamp is there because nobody could say what a mapper's number
+        // meant, and this one is measured to where the roof starts, which is
+        // exactly what the game stands a roof on. Held to the band, every
+        // house inside the old town was at least thirteen metres to the
+        // gutter, and half the real ones are not. The kinds that raise their
+        // own structure are left out of it — a church's height is its
+        // steeple's, and the eaves of its nave is not that.
+        let eaves = first
+            .eaves
+            .filter(|_| !first.kind.is_some_and(BuildingKind::owns_its_structure))
+            .map(|metres| metres.max(LOWEST_EAVES));
+        let height = eaves
+            .or(first.height.map(|metres| {
                 if landmark {
                     metres
                 } else {
                     metres.clamp(low.min(high), high.max(low) * 1.6)
                 }
-            })
+            }))
             .unwrap_or_else(|| match first.kind {
                 // A town-wall tower is not a thin house. The map gives its
                 // footprint and almost never its height, and a masonry tower
@@ -1032,7 +1055,8 @@ pub fn layout(atlas: &Atlas, seed: u64, half_extent: f32) -> (CityLayout, Signpo
         "{}: {} streets under {} names, {} junctions, {} roads \
          ({clipped} runs clipped at the edge, {uphill} points left to the hill, \
          {buried} ways left underground) \
-         — map data (c) OpenStreetMap contributors, ODbL 1.0",
+         — map data (c) OpenStreetMap contributors, ODbL 1.0; \
+         eaves and roofs (c) Bayerische Vermessungsverwaltung, CC BY 4.0",
         atlas.name,
         atlas.streets.len(),
         signs.names.len(),
@@ -1663,6 +1687,7 @@ mod tests {
             area: 108.0,
             roof: None,
             levels: None,
+            eaves: None,
         };
         hill.buildings = vec![part("", 200.0), part("Burg", 200.0), part("", -200.0)];
         let (blocks, _) = footprints(&hill, &layout.graph, 1, 1000.0, CityStyle::Landshuepf);
@@ -1696,6 +1721,7 @@ mod tests {
             area: 300.0,
             roof: Some(crate::world::citygen::RoofShape::Hipped),
             levels: None,
+            eaves: None,
         };
         // An L: a front wing on the street and a back wing behind it, then a
         // plain house next door.
@@ -1737,6 +1763,89 @@ mod tests {
         ];
         let (blocks, _) = footprints(&corner, &layout.graph, 1, 1000.0, CityStyle::Landshuepf);
         assert_eq!(blocks.len(), 2);
+    }
+
+    /// A surveyed eaves is the height of the wall, as it stands; what a mapper
+    /// typed is held to the style's band; and a church keeps its steeple.
+    #[test]
+    fn a_surveyed_eaves_is_believed_and_a_steeple_is_not_one() {
+        let mut row = town(vec![street(&[(-200.0, 0.0), (200.0, 0.0)])]);
+        let house = |x: f32, eaves: Option<f32>, kind: Option<BuildingKind>| Footprint {
+            name: String::new(),
+            centre: (x, 14.0),
+            yaw: 0.0,
+            frontage: 12.0,
+            depth: 9.0,
+            height: Some(9.0),
+            kind,
+            group: None,
+            area: 108.0,
+            roof: None,
+            levels: None,
+            eaves,
+        };
+        row.buildings = vec![
+            house(-60.0, None, None),
+            house(-30.0, Some(7.4), None),
+            house(0.0, Some(2.2), None),
+            house(30.0, Some(4.0), Some(BuildingKind::Church)),
+            house(60.0, None, None),
+        ];
+        let (layout, _) = layout(&row, 1, 1000.0);
+        let build = |row: &Atlas| {
+            let (blocks, _) = footprints(row, &layout.graph, 1, 1000.0, CityStyle::Landshuepf);
+            blocks
+                .iter()
+                .map(|block| (block.buildings[0].height, block.buildings[0].palette))
+                .collect::<Vec<_>>()
+        };
+        let built = build(&row);
+        assert!(
+            built[0].0 > 9.0,
+            "the band no longer holds a mapper's guess"
+        );
+        assert_eq!(built[1].0, 7.4);
+        assert_eq!(built[2].0, LOWEST_EAVES);
+        assert!(built[3].0 > 9.0, "a church was cut down to its nave");
+
+        // And measuring a house repaints none of its neighbours: the roll is
+        // made whether or not it is used.
+        for plot in &mut row.buildings {
+            plot.eaves = None;
+        }
+        let unmeasured = build(&row);
+        for (a, b) in built.iter().zip(&unmeasured) {
+            assert_eq!(a.1, b.1);
+        }
+    }
+
+    /// The survey's half of the committed file: most of the town measured, and
+    /// one answer per building rather than one per box.
+    #[test]
+    fn the_committed_landshut_knows_how_high_its_walls_are() {
+        let Some(town) = committed() else {
+            return;
+        };
+        let total = town.buildings.len();
+        let measured = town.buildings.iter().filter_map(|plot| plot.eaves);
+        let mut heights = measured.collect::<Vec<_>>();
+        assert!(
+            heights.len() * 10 > total * 9,
+            "only {} of {total} parts have a surveyed eaves",
+            heights.len()
+        );
+        heights.sort_by(f32::total_cmp);
+        assert!(heights[0] >= 2.0 && heights[heights.len() - 1] < 45.0);
+        let median = heights[heights.len() / 2];
+        assert!(
+            (6.0..13.0).contains(&median),
+            "a median eaves of {median} m"
+        );
+        for pair in town.buildings.windows(2) {
+            if pair[0].group.is_some() && pair[0].group == pair[1].group {
+                assert_eq!(pair[0].eaves, pair[1].eaves);
+            }
+        }
     }
 
     /// A building faces the street, not whichever way its bounding box came

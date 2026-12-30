@@ -4,8 +4,8 @@ Mood Swings is an original work. The city, the vehicles, the crowd, every
 texture and every face are generated at runtime from a seed — there is no
 third-party art in this repository and no trademark is used.
 
-There are now three exceptions, and the last two arrived with Landshut — see
-*Map data* and *Relief* below. Everything else still holds.
+There are now four exceptions, and the last three arrived with Landshut — see
+*Map data*, *Relief* and *Eaves and roofs* below. Everything else still holds.
 
 The one thing the game does not make for itself is sound. Every sound in the
 bank is a **CC0 1.0** recording made by somebody else, fetched by
@@ -141,6 +141,19 @@ rights reserved.** It is free to use and to redistribute in a derived form on
 condition of that notice, which the bake writes into the file's header and
 which stands here. The tile is fetched by `tools/fetch-overture.py dem` from
 the public bucket; nothing but the resampled grid is committed.
+
+## Eaves and roofs — [Bayerische Vermessungsverwaltung](https://geodaten.bayern.de/opengeodata/), CC BY 4.0
+
+How high the walls of Landshut stand, and the shape of the roof where no mapper
+had recorded one, come from the Bavarian survey's 3D building model at level of
+detail 2 (*3D-Gebäudemodelle, LoD2*):
+
+**Datenquelle: Bayerische Vermessungsverwaltung – www.geodaten.bayern.de**,
+licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.de).
+Adapted: `tools/bake-city.py --eaves` lays the model over the map's buildings
+and keeps one eaves height and one roof shape for each. None of the model's
+geometry is committed, and none of its addresses. The tiles are fetched by
+`tools/fetch-overture.py lod2`, and the notice is in the baked file's header.
 
 ## Software
 
