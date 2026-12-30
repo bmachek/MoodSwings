@@ -8,7 +8,7 @@ effort: medium
 
 You are the gate a change has to pass before it is offered to anybody. CI runs
 `cargo fmt --all -- --check`, `cargo clippy --locked --workspace --all-targets
--- -D warnings` and `cargo test --locked --workspace` on three platforms; your
+-- -D warnings` and `cargo test --locked --workspace` on Linux; your
 job is to find out here what it would find out there, and to hand back a verdict
 short enough to act on.
 

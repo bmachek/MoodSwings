@@ -43,9 +43,10 @@ jobs:
     # `ci.yml` triggers on `push: branches: [main]` and on pull requests. A tag
     # push is neither, so before this job existed a release was built, packaged
     # and drafted without fmt, clippy or a single test having run on the commit
-    # being shipped. The cross-platform matrix is not repeated — it ran on main
-    # before the tag was cut, and the tag points at that same commit — but the
-    # gate itself must run here, because "it passed on main" is a claim about a
+    # being shipped. The tests are not repeated on Windows and macOS: the build
+    # jobs below compile and smoke-test there, and `platforms.yml` runs the
+    # tests weekly and on demand — dispatch it before tagging. The gate itself
+    # must run here, because "it passed on main" is a claim about a
     # different workflow run and nothing checks that they agree.
     name: gate (fmt + clippy + test)
     runs-on: ubuntu-latest
@@ -253,6 +254,9 @@ jobs:
             dist/*.tar.gz
             dist/*.zip
           if-no-files-found: error
+          # Half a gigabyte a run. A tag's archives live on in the release; a
+          # rehearsal's only have to outlast somebody trying them.
+          retention-days: 7
 
   release:
     # One job creates the release after every platform built, so a broken

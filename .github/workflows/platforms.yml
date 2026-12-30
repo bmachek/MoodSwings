@@ -1,0 +1,41 @@
+name: Platforms
+
+# The two platforms `ci.yml` no longer builds on every pull request. A week is
+# how long a Windows- or macOS-only break can go unnoticed; dispatch this by
+# hand on a branch that touches something platform-specific, on a Bevy upgrade,
+# and before cutting a release tag.
+on:
+  schedule:
+    # Wednesdays: clear of Monday's Dependabot runs and the CodeQL sweep, and
+    # late enough to test what they led to.
+    - cron: "41 3 * * 3"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  test:
+    name: build + test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      # No rust-cache: GitHub evicts what has not been read for seven days, so
+      # a weekly run would never see its own, and the two would crowd out the
+      # Linux cache every pull request restores.
+      - run: cargo build --locked
+      - run: cargo test --locked --workspace

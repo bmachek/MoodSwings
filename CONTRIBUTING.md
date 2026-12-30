@@ -37,7 +37,8 @@ cargo clippy --all-targets -- -D warnings
 cargo fmt
 ```
 
-CI runs all three. A change that touches rendering also needs before-and-after
+CI runs all three, on Linux; Windows and macOS are built and tested once a week
+(`platforms.yml`). A change that touches rendering also needs before-and-after
 screenshots — see below.
 
 ## How this codebase works
