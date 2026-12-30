@@ -4,7 +4,7 @@
 //! forty-eight metres, four and a half of them across the whole town, every
 //! vertex at exactly y = 0. From a rooftop the horizon was a ruled line with a
 //! haze band over it, and from the air the town sat on a green table. No amount
-//! of shading fixes that: `ground.wgsl` can vary the colour of a plane all it
+//! of shading fixes that: `ground.wesl` can vary the colour of a plane all it
 //! likes and it is still a plane, because what is missing is not hue, it is
 //! *silhouette*.
 //!
@@ -68,8 +68,8 @@
 //! ## Determinism
 //!
 //! `hash2`/`value_noise`/`fbm` here are the same integer-hash family
-//! `world::sky` and `sky.wgsl` share — deliberately not the `fract(sin(...))`
-//! family in `ground.wgsl` and `road.wgsl`, which cannot have a CPU twin at
+//! `world::sky` and `sky.wesl` share — deliberately not the `fract(sin(...))`
+//! family in `ground.wesl` and `road.wesl`, which cannot have a CPU twin at
 //! all, because `sin` of a large argument is implementation-defined across GPU
 //! vendors. Nothing here draws from an RNG; the field is keyed with
 //! `rng::key_for` like the weather and the canal, because where a hill is is a
@@ -487,9 +487,9 @@ fn smoothstep(t: f32) -> f32 {
     t * t * (3.0 - 2.0 * t)
 }
 
-/// `world::sky::hash2`, `world::texture::hash` and `hash2` in `sky.wgsl`. A
+/// `world::sky::hash2`, `world::texture::hash` and `hash2` in `sky.wesl`. A
 /// fourth copy of eight lines, and it is the *integer* family on purpose: the
-/// `fract(sin(dot(p, k)) * 43758.5453)` in `ground.wgsl` and `road.wgsl` cannot
+/// `fract(sin(dot(p, k)) * 43758.5453)` in `ground.wesl` and `road.wesl` cannot
 /// have a CPU twin, because `sin` of a large argument is implementation-defined
 /// across GPU vendors and the mesh and the shader would disagree about where
 /// the ground is.

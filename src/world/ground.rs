@@ -1,7 +1,7 @@
 //! The material the open ground is drawn with.
 //!
 //! A [`StandardMaterial`] extended with variation at a scale no tiled texture
-//! has. See `assets/shaders/ground.wgsl` for the reasoning; briefly, a grass
+//! has. See `assets/shaders/ground.wesl` for the reasoning; briefly, a grass
 //! scan tiled every three and a half metres is right at three and a half metres
 //! and identical at three and a half kilometres, so the land around a town read
 //! off a map came out as one flat green plain — which is the largest surface in
@@ -31,7 +31,7 @@ use bevy::prelude::*;
 use bevy::render::render_resource::{AsBindGroup, ShaderType};
 use bevy::shader::ShaderRef;
 
-const SHADER: &str = "shaders/ground.wgsl";
+const SHADER: &str = "shaders/ground.wesl";
 
 /// Metres across one repeat of the largest scale of variation.
 ///

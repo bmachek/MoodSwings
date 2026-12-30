@@ -273,7 +273,7 @@ fn detect(device: Option<&RenderDevice>) -> Capabilities {
 
 /// What that air is made of.
 ///
-/// Bevy's `earth` medium as of 0.19 has the aerosol's two coefficients the wrong
+/// Bevy's `earth` medium, 0.20 included, has the aerosol's two coefficients the wrong
 /// way round. Hillaire's model, which it follows, has haze *scatter* 3.996e-6
 /// and absorb a tenth of that; Bevy scatters 0.444e-6 and absorbs 3.996e-6.
 /// That is not haze, it is soot: nine tenths of the light that meets it is
@@ -490,6 +490,7 @@ fn sync_camera_stack(
                     // that should have been stopped, so corners come out
                     // under-occluded.
                     constant_object_thickness: 0.6,
+                    ..default()
                 });
             }
             None => {

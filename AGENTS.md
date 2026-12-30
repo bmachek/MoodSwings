@@ -135,14 +135,14 @@ chapter's `paths:`.
 
 ## Architecture
 
-Bevy 0.19 app; `main.rs` installs `DefaultPlugins` then one plugin per top-level
+Bevy 0.20 app; `main.rs` installs `DefaultPlugins` then one plugin per top-level
 module. Physics is Avian 3D, input is leafwing-input-manager, the dev panel is
 bevy_egui, saves are RON.
 
 | Module | What lives there |
 |---|---|
 | `core` | States, schedule sets, `GameConfig` tunables, persisted settings/keybindings (`core::settings`), deterministic RNG, asset-root resolution, the screenshot harness |
-| `world` | City generator (incl. building kinds & vacant-lot zoning), road graph, chunk streaming, putting what is streamed but too far off to be drawn to sleep (`doze`), day/night, weather, the cloud deck overhead (`sky`), the shape of the ground and the hills round the town (`terrain`), the variation that keeps open ground from being one green (`ground`), how high everything lying flat on it is laid (`layer`), facades/LOD shells, window interiors, walk-in ground floors and the nave of a walk-in church (`interior`), drivable parking decks (`garage`), painted signs, ad posters & civic frontages (`signage`), park monuments (`statues`), the fountains and columns a real town keeps on its own squares (`monument`), real street networks baked from OpenStreetMap (`atlas`), what the game is allowed to call the buildings on them (`trading`), the frontages that fill them (`streetside`), the enamel plates on their corners (`streetname`) and the law under those — one-way arrows, no-entry discs, the boundary of the Fussgaengerzone (`roadsign`), churches & cathedrals, hollowed out where they are big enough to enter (`church`), stepped gables and pitched roofs for the old-town postcards (`gable`), the stadium and its Welle (`stadium`), the canal and its bridges (`river`), the parapets, lamps and pier heads where a street crosses a real river (`bridge`), lot furnishing (`lots`), what a building hangs on its face and puts out in front of it — pipes, boards, window boxes, bikes, terraces, dishes, tags and roller shutters on a clock (`frontage`), rubbish that scatters when you walk through it (`litter`), streetworks (`worksite`), pennants and washing strung over the narrow streets (`bunting`), chimney smoke and gully steam (`plume`), road wear, vegetation, props, world damage (`mayhem`), procedural + scanned textures |
+| `world` | City generator (incl. building kinds & vacant-lot zoning), road graph, chunk streaming, welding what never moves into one mesh per material and corner (`weld`), putting what is streamed but too far off to be drawn to sleep (`doze`), day/night, weather, the cloud deck overhead (`sky`), the shape of the ground and the hills round the town (`terrain`), the variation that keeps open ground from being one green (`ground`), how high everything lying flat on it is laid (`layer`), facades/LOD shells, window interiors, walk-in ground floors and the nave of a walk-in church (`interior`), drivable parking decks (`garage`), painted signs, ad posters & civic frontages (`signage`), park monuments (`statues`), the fountains and columns a real town keeps on its own squares (`monument`), real street networks baked from OpenStreetMap (`atlas`), what the game is allowed to call the buildings on them (`trading`), the frontages that fill them (`streetside`), the enamel plates on their corners (`streetname`) and the law under those — one-way arrows, no-entry discs, the boundary of the Fussgaengerzone (`roadsign`), churches & cathedrals, hollowed out where they are big enough to enter (`church`), stepped gables and pitched roofs for the old-town postcards (`gable`), the stadium and its Welle (`stadium`), the canal and its bridges (`river`), the parapets, lamps and pier heads where a street crosses a real river (`bridge`), lot furnishing (`lots`), what a building hangs on its face and puts out in front of it — pipes, boards, window boxes, bikes, terraces, dishes, tags and roller shutters on a clock (`frontage`), rubbish that scatters when you walk through it (`litter`), streetworks (`worksite`), pennants and washing strung over the narrow streets (`bunting`), chimney smoke and gully steam (`plume`), road wear, vegetation, props, world damage (`mayhem`), procedural + scanned textures |
 | `bounce` | The elastic simulation: bounce controller, impact response, launch, squash |
 | `player` | Input mapping, on-foot movement, camera rig, enter/exit |
 | `vehicle` | Arcade vehicle physics, specs, bodywork, comedy crash response (`impact`), lights, parked-car spawning, vans stopped with their hazards on and the courier unloading them (`delivery`) |
@@ -216,7 +216,7 @@ stop respawning the same city.
 
 ### The traps
 
-Eleven things here have bitten more than once and none of them fail loudly:
+Thirteen things here have bitten more than once and none of them fail loudly:
 
 - **The ground is only flat where the town is.** `world::terrain` displaces it,
   and about thirty spawners write a world y directly (`SIDEWALK_HEIGHT`,
@@ -318,6 +318,14 @@ Eleven things here have bitten more than once and none of them fail loudly:
   up, like the shutters, is fine. A chunk-owned thing that can walk off or be
   knocked off must be a non-static `RigidBody` or a `Breakaway`, which is how
   `doze` knows to leave it awake.
+- **A streamed mesh with no component of ours on it stops existing.**
+  `world::weld` copies every such piece into one mesh per material and despawns
+  it two frames after that, a handful of frames after it was spawned. Anything that will later be moved,
+  repainted or looked up needs a marker component *in the spawn itself*, or an
+  `Entity` kept somewhere will point at nothing.
+- **A shader that does not parse fails at run time, in a log line.** Since Bevy
+  0.20 the shaders are WESL; clippy, the tests and CI never open them. Only a
+  capture does: look for `failed to process shader`, and at the picture.
 - **`figure::FigureAssets` is inserted by `pedestrian::setup` and read by the
   player spawn**, and `mood::face::FaceAssets` by both. The ordering is
   Startup → PostStartup and is silently load-bearing.
@@ -358,8 +366,8 @@ The asset root is resolved explicitly in `core::assets::root()` and handed to
 `AssetPlugin`, because Bevy's default resolves against the executable and
 `target/release/assets/` does not exist — the failure is silent.
 
-Custom shaders live in `assets/shaders/` (`facade.wgsl`, `road.wgsl`) behind
-`MaterialExtension`s. Uniform struct field order in Rust must match the WGSL
+Custom shaders live in `assets/shaders/` (`facade.wesl`, `road.wesl`) behind
+`MaterialExtension`s. Uniform struct field order in Rust must match the WESL
 declaration order.
 
 ## Conventions

@@ -10,7 +10,7 @@
 //!
 //! So: a dome, drawn on the inside, moved onto the camera every frame so it is
 //! effectively at infinity, carrying one horizontal deck of cloud that the view
-//! ray is intersected against. The shape is `assets/shaders/sky.wgsl`'s
+//! ray is intersected against. The shape is `assets/shaders/sky.wesl`'s
 //! business; this module owns the two things a shader has no way to know.
 //!
 //! **What colour a cloud is.** It is not one colour and it is not a constant.
@@ -46,7 +46,7 @@ use crate::player::camera::CameraRig;
 use super::timeofday::{TimeOfDay, daylight, sun_direction, sun_elevation};
 use super::weather::Weather;
 
-const SHADER: &str = "shaders/sky.wgsl";
+const SHADER: &str = "shaders/sky.wesl";
 
 /// Radius of the dome, in metres. Beyond anything the streamer will ever spawn,
 /// so a tower never pokes through the cloud it is supposed to be under.
@@ -149,7 +149,7 @@ struct SkyDome;
 // ------------------------------------------------------- the same field ----
 
 /// Metres across one repeat of the cloud field. Must match `SCALE` in
-/// `sky.wgsl`; see [`shade`] for why the two are the same field rather than
+/// `sky.wesl`; see [`shade`] for why the two are the same field rather than
 /// two fields that look alike.
 const SCALE: f32 = 2600.0;
 
@@ -160,7 +160,7 @@ const SCALE: f32 = 2600.0;
 /// the shadow of a cloud is blue rather than black.
 const CLOUD_SHADE: f32 = 0.86;
 
-/// `world::texture::hash`, and `hash2` in `sky.wgsl`. Three copies of eight
+/// `world::texture::hash`, and `hash2` in `sky.wesl`. Three copies of eight
 /// lines, and they have to be *bit-identical*: see the note in the shader.
 fn hash2(x: i32, y: i32) -> f32 {
     let mut h =

@@ -1,7 +1,7 @@
 //! The material the road surface is drawn with.
 //!
 //! A [`StandardMaterial`] extended with standing water. See
-//! `assets/shaders/road.wgsl` for the reasoning; briefly, wetness used to be
+//! `assets/shaders/road.wesl` for the reasoning; briefly, wetness used to be
 //! one number applied to the whole road — darken it, drop its roughness — which
 //! is right about what water does and wrong about where it is. Rain puddles. A
 //! road that goes uniformly glossy reads as varnish.
@@ -27,7 +27,7 @@ use bevy::shader::ShaderRef;
 
 use super::weather::Weather;
 
-const SHADER: &str = "shaders/road.wgsl";
+const SHADER: &str = "shaders/road.wesl";
 
 /// Metres across one repeat of the puddle field.
 ///
@@ -75,7 +75,7 @@ pub struct RoadSettings {
     /// The shader lays a carriageway's normal map flat as the view goes flat
     /// along it, because asphalt's relief is a millimetre of chipping and a
     /// millimetre of chipping seen edge-on does not tilt a reflection, it
-    /// occludes it — see `settle` in `road.wgsl`. That is right for tarmac and
+    /// occludes it — see `settle` in `road.wesl`. That is right for tarmac and
     /// wrong for setts: the joint between two cobbles is two centimetres deep
     /// and fifteen apart, and the shadow in it is most of what a cobbled street
     /// *is* when you look down one. So the coarser the paving, the more of its

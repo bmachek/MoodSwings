@@ -44,7 +44,7 @@ and both are cheaper and more exact than `grep` across the whole crate:
 | `save` | RON quick save / load |
 
 `crates/multiplayer` is a separate crate; `tools/` holds the shell and Python
-instruments; `assets/shaders/*.wgsl` holds the custom shaders behind
+instruments; `assets/shaders/*.wesl` holds the custom shaders behind
 `MaterialExtension`s.
 
 ## How to search here

@@ -14,8 +14,8 @@ With no base, the change is the working tree against HEAD — `git diff HEAD` an
 any untracked files `git status` shows. With a base, it is `git diff
 <base>...HEAD` plus the working tree on top.
 
-Judge it against every trap in AGENTS.md's `### The traps` — there are ten,
-and your checklist turns each into what to look for — and against the
+Judge it against every trap in AGENTS.md's `### The traps` —
+your checklist turns each into what to look for — and against the
 conventions that are rules: preset-driven rendering, feel constants in
 `GameConfig`, `CityStyle` over a `match` at the use site, `ChunkOf` on anything
 streamed, German player-facing text, comments that explain why and are rewritten

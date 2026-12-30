@@ -12,29 +12,28 @@
 // pattern, not weather. World space costs nothing extra here and the puddles
 // come out metres across, which is the size they actually are.
 //
-// This runs in both pipelines for the same reason `facade.wgsl` does: the road
+// This runs in both pipelines for the same reason `facade.wesl` does: the road
 // is opaque, so it shades through the g-buffer, and screen-space reflections
 // read that g-buffer. A puddle whose low roughness never reached the g-buffer
 // would reflect nothing at all, which is the entire point of it.
 
-#import bevy_pbr::{
+import bevy_pbr::render::{
     pbr_types::PbrInput,
     pbr_functions::alpha_discard,
     pbr_fragment::pbr_input_from_standard_material,
-}
+};
 
-#ifdef PREPASS_PIPELINE
-#import bevy_pbr::{
-    prepass_io::{VertexOutput, FragmentOutput},
-    pbr_deferred_functions::deferred_output,
-}
-#else
-#import bevy_pbr::{
+@if(PREPASS_PIPELINE)
+import bevy_pbr::{
+    prepass::io::{VertexOutput, FragmentOutput},
+    deferred::functions::deferred_output,
+};
+@else
+import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
     pbr_functions::{apply_pbr_lighting, main_pass_post_lighting_processing},
     pbr_types::STANDARD_MATERIAL_FLAGS_UNLIT_BIT,
-}
-#endif
+};
 
 struct RoadSettings {
     // How wet the road is overall, 0 to 1.
@@ -60,7 +59,7 @@ struct RoadSettings {
     pits: f32,
 }
 
-@group(#{MATERIAL_BIND_GROUP}) @binding(100) var<uniform> road: RoadSettings;
+@group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> road: RoadSettings;
 
 // Value noise on a wrapping lattice, matching `world::texture`'s so the two
 // agree about what a metre of grain looks like.
@@ -419,8 +418,11 @@ fn fragment(vertex_output: VertexOutput, @builtin(front_facing) is_front: bool) 
     let in = vertex_output;
 
     var pbr_input = pbr_input_from_standard_material(in, is_front);
-    pbr_input.material.base_color =
-        alpha_discard(pbr_input.material, pbr_input.material.base_color);
+    pbr_input.material.base_color = alpha_discard(
+        pbr_input.material.flags,
+        pbr_input.material.alpha_cutoff,
+        pbr_input.material.base_color,
+    );
 
     // Order: what the road is, then how flat it looks from here, then what is
     // lying on it. Water goes last because it covers everything under it — a
@@ -432,17 +434,18 @@ fn fragment(vertex_output: VertexOutput, @builtin(front_facing) is_front: bool) 
     pbr_input = pitted(pbr_input);
     pbr_input = wet(pbr_input);
 
-#ifdef PREPASS_PIPELINE
+    @if(PREPASS_PIPELINE)
     let out = deferred_output(in, pbr_input);
-#else
+    @if(!PREPASS_PIPELINE)
     var out: FragmentOutput;
+    @if(!PREPASS_PIPELINE)
     if (pbr_input.material.flags & STANDARD_MATERIAL_FLAGS_UNLIT_BIT) == 0u {
         out.color = apply_pbr_lighting(pbr_input);
     } else {
         out.color = pbr_input.material.base_color;
     }
+    @if(!PREPASS_PIPELINE)
     out.color = main_pass_post_lighting_processing(pbr_input, out.color);
-#endif
 
     return out;
 }

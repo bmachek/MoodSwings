@@ -1199,7 +1199,7 @@ pub fn spawn_block(commands: &mut Commands, ctx: &BlockContext, block: &Block, c
             // The second half of that stopped being true when the streetside
             // ground became grass with a town mask on it. This loop only ever
             // runs for an unpaved block, which is only ever a town read off a
-            // map, and `ground.wgsl` shades exactly that ground from exactly
+            // map, and `ground.wesl` shades exactly that ground from exactly
             // that mask: the strip behind a pavement comes out as worn grit
             // broken with earth, at the scale a courtyard actually varies at.
             //

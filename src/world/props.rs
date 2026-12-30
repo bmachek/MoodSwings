@@ -772,7 +772,7 @@ mod tests {
 
         for (prop, _) in Prop::TABLE {
             let (_, _, height) = assets.parts(prop);
-            let aabb = prop.collider().aabb(Vec3::ZERO, Quat::IDENTITY);
+            let aabb = prop.collider().aabb(Vec3::ZERO, Quat::IDENTITY, 0.0);
             let collider_height = aabb.max.y - aabb.min.y;
             assert!(
                 (collider_height - height).abs() < 1e-3,
