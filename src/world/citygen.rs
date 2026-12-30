@@ -309,6 +309,77 @@ pub enum RoofShape {
     Skillion,
 }
 
+/// What a house shows the street at the top of its front wall, where somebody
+/// has looked at the house and written it down.
+///
+/// Not [`RoofShape`]: the roof is what the survey's aeroplane saw and the front
+/// is what stands before it, and in the old town the second hides the first.
+/// Read off the list of monuments and its photographs — `tools/bake-city.py
+/// --fronts` — for the few hundred houses that are on it. Everywhere else the
+/// style rolls for it, as it always has.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Deserialize)]
+pub enum Front {
+    /// No gable to the street at all: a gutter with tiles above it, or a wall
+    /// that simply ends level. The rolled `Screen::Straight` is not the second
+    /// one — it stands a blind storey on the house, and the listed fronts with
+    /// a level top have theirs at the height the survey measured.
+    Eaves,
+    /// The plain triangle of a pitched roof, end on.
+    Gable,
+    /// `Treppengiebel`.
+    Stepped,
+    /// `Schweifgiebel` and `Volutengiebel`: anything drawn with a curve.
+    Curved,
+    /// `Zinnengiebel`: steps with a merlon standing on each.
+    Crenellated,
+}
+
+/// The colour a documented house is rendered in, as the nearest of twelve.
+///
+/// The first six are the Landshüpf palette's own. The other six are only worn
+/// by houses known to wear them: the photographs hold a good deal of oxblood,
+/// bottle green, white and stone that a roll over the whole town could not be
+/// trusted with — one red front in a row of cream is Landshut, one in six is
+/// Burano.
+///
+/// A name and not an index, because it is written in a data file: the palette
+/// may be reordered and the file may not notice. Twelve and not a measured
+/// triple, because a photograph is a colour times an afternoon, and one
+/// material per house would cost the batching the whole town is drawn with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Deserialize)]
+pub enum Plaster {
+    Ochre,
+    Salmon,
+    Cream,
+    Sage,
+    Rose,
+    Blue,
+    White,
+    Grey,
+    Brick,
+    Taupe,
+    Green,
+    Yellow,
+}
+
+impl Plaster {
+    /// The value of `Building::palette` that paints it: a slot in the style's
+    /// own row below `PALETTE_SIZE`, and one in `buildings::PLASTERS` above.
+    pub fn slot(self) -> u8 {
+        self as u8
+    }
+}
+
+/// What is written down about one house's face. All `None` for everything the
+/// generator invents and for every mapped house nobody has described.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Portrait {
+    pub front: Option<Front>,
+    /// Whether an `Erker` hangs off it.
+    pub oriel: Option<bool>,
+    pub storeys: Option<u8>,
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct Building {
     pub footprint: Rect,
@@ -357,6 +428,8 @@ pub struct Building {
     /// six identical RATHAUS plaques and the one hotel in the Altstadt
     /// advertised itself under four different names, one per wing.
     pub annex: bool,
+    /// What the real house's face looks like, where that is known.
+    pub portrait: Portrait,
     /// What this building is called, if the map calls it anything.
     ///
     /// An index into `atlas::Landmarks`, not a string: a `Building` is `Copy`,
@@ -790,6 +863,7 @@ fn lay_out_buildings(
             // A stamped building is one rectangle and that rectangle is all
             // of it. Only a mapped polygon arrives in parts.
             annex: false,
+            portrait: Default::default(),
             // And nothing the generator invents has a name: the joke plaques
             // are what an invented town is called by.
             name: None,

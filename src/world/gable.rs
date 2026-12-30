@@ -58,6 +58,7 @@ use rand::RngExt;
 use rand_chacha::{ChaCha8Rng, rand_core::SeedableRng};
 
 use super::buildings::ChunkOf;
+use super::citygen::{Front, Portrait};
 use super::roof;
 
 /// How far the screen itself is drawn. As far as the building it caps: a
@@ -95,6 +96,9 @@ const SPOUT: f32 = 0.55;
 /// it has width; a band of nothing is a band that vanishes and leaves the
 /// coping floating.
 const MIN_PIER: f32 = 0.14;
+
+/// The widest and the tallest a merlon on a `Zinnengiebel` may be.
+const MERLON: (f32, f32) = (0.85, 0.75);
 
 /// How high the screen stands above the eaves, as a fraction of the frontage.
 ///
@@ -248,9 +252,23 @@ pub enum Screen {
     /// that makes a skyline, and geometrically the same loop as the steps with
     /// a curve where the staircase was.
     Curved,
+    /// `Zinnengiebel`: the staircase with a merlon standing on every step.
+    /// Never rolled for — it is on the houses the list of monuments says it is
+    /// on, and those are enough of them.
+    Crenellated,
 }
 
 impl Screen {
+    /// The screen of a house whose front is known, where that is a screen.
+    fn known(front: Option<Front>) -> Option<Self> {
+        match front? {
+            Front::Stepped => Some(Screen::Stepped),
+            Front::Curved => Some(Screen::Curved),
+            Front::Crenellated => Some(Screen::Crenellated),
+            Front::Eaves | Front::Gable => None,
+        }
+    }
+
     /// How many bands the screen is built out of.
     ///
     /// A stepped gable *is* its bands and wants few of them; a curve is a
@@ -259,7 +277,7 @@ impl Screen {
     fn bands(self, steps: u32) -> u32 {
         match self {
             Screen::Straight => 1,
-            Screen::Stepped => steps,
+            Screen::Stepped | Screen::Crenellated => steps,
             Screen::Curved => CURVE_BANDS,
         }
     }
@@ -277,7 +295,7 @@ impl Screen {
             // Full width all the way, and then the coping caps it.
             Screen::Straight => 1.0,
             // A staircase: linear.
-            Screen::Stepped => 1.0 - up,
+            Screen::Stepped | Screen::Crenellated => 1.0 - up,
             // An ogee. Full width at the shoulder, then falling away with a
             // slack S rather than a straight line — which is the whole of what
             // separates a scrolled gable from a triangle.
@@ -323,6 +341,7 @@ pub fn spawn(
     kit: &GableKit,
     wall: &Handle<StandardMaterial>,
     seed: u64,
+    portrait: Portrait,
     center: Vec2,
     frontage: f32,
     throat: f32,
@@ -339,7 +358,10 @@ pub fn spawn(
 ) -> roof::Pitch {
     let mut rng = ChaCha8Rng::seed_from_u64(seed ^ 0x6AB1_E501);
     let steps = rng.random_range(STEPS.0..=STEPS.1);
-    let screen = draw_screen(&mut rng);
+    // Rolled whether or not it is known, so the oriel and the age of the tiles
+    // after it are drawn from the same place either way.
+    let rolled = draw_screen(&mut rng);
+    let screen = Screen::known(portrait.front).unwrap_or(rolled);
     // Off the frontage, and then held to the house — to its storeys first,
     // and to its height as a backstop. The width is what sets the pitch and
     // the pitch is what makes a row read as one street; but a generator that
@@ -428,6 +450,49 @@ pub fn spawn(
                 close.clone(),
             ));
         }
+        // The merlons: one on each end of the tread this band leaves for the
+        // next, and one in the middle of the last, which has no next.
+        if screen == Screen::Crenellated {
+            let next = if index + 1 == bands {
+                0.0
+            } else {
+                frontage * screen.across(up).max(MIN_PIER)
+            };
+            let tread = (width - next) * 0.5;
+            let merlon = Vec3::new(
+                (tread * 0.62).min(MERLON.0),
+                MERLON.1.min(band * 0.6),
+                THICK,
+            );
+            let sides: &[f32] = if index + 1 == bands {
+                &[0.0]
+            } else {
+                &[-1.0, 1.0]
+            };
+            for side in sides {
+                let at =
+                    front + Vec2::new(outward.y, -outward.x) * (side * (width - merlon.x) * 0.5);
+                for (material, lift, size, seen) in [
+                    (wall, merlon.y * 0.5, merlon, &range),
+                    (
+                        &kit.cap,
+                        merlon.y + 0.05,
+                        Vec3::new(merlon.x + 0.14, 0.10, THICK + 0.12),
+                        &close,
+                    ),
+                ] {
+                    commands.spawn((
+                        ChunkOf(chunk),
+                        Mesh3d(kit.cube.clone()),
+                        MeshMaterial3d(material.clone()),
+                        Transform::from_xyz(at.x, top + lift, at.y)
+                            .with_rotation(turn)
+                            .with_scale(size),
+                        seen.clone(),
+                    ));
+                }
+            }
+        }
     }
 
     // The attic windows: a row of two or three small panes a third of the way
@@ -479,7 +544,8 @@ pub fn spawn(
     // because it is the only part of the building that is not in the plane of
     // the building — a row of houses with one is a row of houses, and a row
     // without is a row of walls.
-    if rng.random_range(0.0..1.0) < ORIEL && frontage > ORIEL_MIN_FRONT {
+    let rolled = rng.random_range(0.0..1.0) < ORIEL && frontage > ORIEL_MIN_FRONT;
+    if portrait.oriel.unwrap_or(rolled) {
         oriel(
             commands, kit, wall, &mut rng, front, outward, turn, frontage, eaves, height, chunk,
             &range, &close,
@@ -526,6 +592,49 @@ pub fn spawn(
     pitch
 }
 
+/// An oriel on a house with no screen over it, for the ones known to have one.
+///
+/// Its own stream, because nothing else about an unscreened house is drawn
+/// here.
+#[allow(clippy::too_many_arguments)]
+pub fn hang_oriel(
+    commands: &mut Commands,
+    kit: &GableKit,
+    wall: &Handle<StandardMaterial>,
+    seed: u64,
+    center: Vec2,
+    frontage: f32,
+    throat: f32,
+    height: f32,
+    eaves: f32,
+    yaw: f32,
+    chunk: IVec2,
+    lod_scale: f32,
+) {
+    let mut rng = ChaCha8Rng::seed_from_u64(seed ^ 0x0E12_4EB4);
+    let until = |end: f32| VisibilityRange {
+        start_margin: 0.0..0.0,
+        end_margin: end..(end * 1.05),
+        use_aabb: false,
+    };
+    let outward = Vec2::new(yaw.sin(), yaw.cos());
+    oriel(
+        commands,
+        kit,
+        wall,
+        &mut rng,
+        center + outward * (throat * 0.5),
+        outward,
+        Quat::from_rotation_y(yaw),
+        frontage,
+        eaves,
+        height,
+        chunk,
+        &until((RANGE * lod_scale).min(2_000.0)),
+        &until((COPING_RANGE * lod_scale).min(600.0)),
+    );
+}
+
 /// How often a house carries an oriel, and the narrowest frontage that can.
 ///
 /// Not every house: an `Erker` was a thing you paid for, and a street where
@@ -538,6 +647,10 @@ const ORIEL_MIN_FRONT: f32 = 7.0;
 /// Its proportions: how much of the frontage it takes, how far it stands out,
 /// and which band of the wall it occupies.
 const ORIEL_WIDE: (f32, f32) = (0.34, 0.52);
+/// And no wider than a room, however wide the house. The register hangs bays on
+/// fronts of twenty metres, and half of that with one pane in it was a
+/// television on a wall.
+const ORIEL_WIDEST: f32 = 3.4;
 const ORIEL_OUT: (f32, f32) = (0.55, 0.95);
 // Two storeys of a four-storey house. The first pass ran to 0.86 and the bay
 // came out taller than it was wide by three to one, which is not an oriel, it
@@ -546,8 +659,8 @@ const ORIEL_BAND: (f32, f32) = (0.36, 0.76);
 
 /// A bay window standing out of the front wall.
 ///
-/// Five boxes: the corbel it sits on, the body, glazing on the front and both
-/// returns, and the little roof over it. Glazed on three faces, because a bay
+/// A handful of boxes: the corbel it sits on, the body, glazing on the front and
+/// both returns, the wall between its panes, and the little roof over it. Glazed on three faces, because a bay
 /// that is only glazed at the front is a cupboard — the whole point of the
 /// thing is that you can see up and down the street from inside it.
 #[allow(clippy::too_many_arguments)]
@@ -566,7 +679,7 @@ fn oriel(
     range: &VisibilityRange,
     close: &VisibilityRange,
 ) {
-    let wide = frontage * rng.random_range(ORIEL_WIDE.0..ORIEL_WIDE.1);
+    let wide = (frontage * rng.random_range(ORIEL_WIDE.0..ORIEL_WIDE.1)).min(ORIEL_WIDEST);
     let out = rng.random_range(ORIEL_OUT.0..ORIEL_OUT.1);
     // Off centre as often as not: a bay is on the room it belongs to.
     let along =
@@ -628,6 +741,28 @@ fn oriel(
         ));
     }
 
+    // What makes one sheet of glass two storeys of three lights: the parapet
+    // between the floors, and two mullions down the front.
+    let bar = front + along + outward * (out + 0.035);
+    let bars = [(0.0, Vec3::new(wide * 0.72, tall * 0.17, 0.07))]
+        .into_iter()
+        .chain(
+            [-1.0f32, 1.0]
+                .map(|side| (side * wide * 0.7 / 6.0, Vec3::new(0.12, tall * 0.62, 0.065))),
+        );
+    for (across, size) in bars {
+        let at = bar + Vec2::new(outward.y, -outward.x) * across;
+        commands.spawn((
+            ChunkOf(chunk),
+            Mesh3d(kit.cube.clone()),
+            MeshMaterial3d(wall.clone()),
+            Transform::from_xyz(at.x, base + tall * 0.52, at.y)
+                .with_rotation(turn)
+                .with_scale(size),
+            close.clone(),
+        ));
+    }
+
     // And the little roof over it, oversailing on three sides.
     commands.spawn((
         ChunkOf(chunk),
@@ -648,6 +783,13 @@ const ORIEL_CAP: f32 = 0.16;
 mod tests {
     use super::*;
 
+    const SCREENS: [Screen; 4] = [
+        Screen::Straight,
+        Screen::Stepped,
+        Screen::Curved,
+        Screen::Crenellated,
+    ];
+
     /// Every screen starts at the width of the wall and never gets wider.
     ///
     /// The two failures this guards against are the ones that make a screen
@@ -656,7 +798,7 @@ mod tests {
     /// shoulder halfway up.
     #[test]
     fn a_screen_starts_at_the_wall_and_only_narrows() {
-        for screen in [Screen::Straight, Screen::Stepped, Screen::Curved] {
+        for screen in SCREENS {
             assert!(
                 (screen.across(0.0) - 1.0).abs() < 1e-6,
                 "{screen:?} does not start at the width of the wall"
@@ -777,7 +919,7 @@ mod tests {
     /// The attic windows sit inside every form of screen.
     #[test]
     fn the_windows_stay_inside_the_screen() {
-        for screen in [Screen::Straight, Screen::Stepped, Screen::Curved] {
+        for screen in SCREENS {
             for frontage in [5.0f32, 7.0, 9.0, 14.0] {
                 let rise = 4.5f32;
                 let panes = if frontage < 9.0 { 2 } else { 3 };

@@ -155,7 +155,9 @@ impl Piece {
     fn table(class: FacadeClass) -> &'static [(Piece, u32)] {
         match class {
             FacadeClass::House => &[(Piece::Vent, 6), (Piece::Aerial, 4)],
-            FacadeClass::Lowrise => &[(Piece::Vent, 5), (Piece::Plant, 4), (Piece::Aerial, 2)],
+            FacadeClass::Townhouse | FacadeClass::Lowrise => {
+                &[(Piece::Vent, 5), (Piece::Plant, 4), (Piece::Aerial, 2)]
+            }
             FacadeClass::Midrise => &[
                 (Piece::Plant, 6),
                 (Piece::Vent, 4),
@@ -256,7 +258,7 @@ pub fn parapet(seed: u64, class: FacadeClass) -> Parapet {
     // the roof the more of it is plant, and the more there is to hide.
     let (low, high) = match class {
         FacadeClass::House => (0.30, 0.55),
-        FacadeClass::Lowrise => (0.40, 0.80),
+        FacadeClass::Townhouse | FacadeClass::Lowrise => (0.40, 0.80),
         FacadeClass::Midrise => (0.55, 1.15),
         FacadeClass::Tower => (0.70, 1.60),
     };
@@ -287,7 +289,7 @@ pub fn plan(seed: u64, footprint: Rect, class: FacadeClass) -> Vec<Placement> {
     // is. Capped so a tower block does not turn into a warehouse of boxes.
     let occupancy = match class {
         FacadeClass::House => 0.10,
-        FacadeClass::Lowrise => 0.18,
+        FacadeClass::Townhouse | FacadeClass::Lowrise => 0.18,
         FacadeClass::Midrise => 0.26,
         FacadeClass::Tower => 0.34,
     };

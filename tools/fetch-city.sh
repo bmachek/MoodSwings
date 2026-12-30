@@ -124,12 +124,18 @@ python3 tools/bake-city.py "$raw" "assets/cities/$town.ron" \
     --centre "$lat" "$lon" --name "$label"
 
 # How high the walls stand and what roof is on them, off Bavaria's own building
-# model. Last, because it is line surgery on the file the bake just wrote, and
+# model. After the bake, because it is line surgery on the file the bake just wrote, and
 # every bake drops it. Some four hundred megabytes of tiles; a town outside
 # Bavaria has to leave this step out.
 echo "asking the Bavarian survey for its eaves"
 python3 tools/fetch-overture.py lod2 --bbox "$west" "$south" "$east" "$north" --out-dir "$data"
 python3 tools/bake-city.py --eaves "assets/cities/$town.ron" "$data"/*.gml
+
+# And what its listed houses look like from the street, for a town somebody has
+# gone through house by house. Nothing is downloaded: the register is committed.
+if [ -f "tools/$town-fronts.tsv" ]; then
+    python3 tools/bake-city.py --fronts "assets/cities/$town.ron" "tools/$town-fronts.tsv"
+fi
 
 echo "map data (c) OpenStreetMap contributors and (c) Microsoft, ODbL 1.0;"
 echo "relief (c) DLR e.V. and (c) Airbus Defence and Space GmbH, Copernicus;"

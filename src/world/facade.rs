@@ -21,6 +21,7 @@ use bevy::prelude::*;
 use bevy::render::render_resource::{AsBindGroup, ShaderType};
 use bevy::shader::{Shader, ShaderRef};
 
+use super::citygen::PALETTE_SIZE;
 use super::material::{MaterialLibrary, set};
 use super::texture::{FacadeClass, Pane};
 
@@ -32,6 +33,12 @@ const SHADER: &str = "shaders/facade.wesl";
 /// slower repeat at the cost of the detail that is the entire reason they are
 /// here.
 const GRAIN_TILE: f32 = 2.2;
+/// How hard the scanned normal tilts the wall, before a set's own `trust`.
+const GRAIN_RELIEF: f32 = 0.90;
+
+/// How many colours `FacadeSettings::paint` holds: eight groups of six. The
+/// shader declares the same number.
+pub const PAINT_SLOTS: usize = 8 * PALETTE_SIZE as usize;
 
 /// Field order is the shader's, not one chosen for reading: `assets/shaders/
 /// facade.wesl` declares the same struct, and a uniform is laid out by
@@ -46,16 +53,23 @@ pub struct FacadeSettings {
     /// The same for the ground storey, which is a shopfront in most classes
     /// and therefore a different rectangle.
     pub ground: Vec4,
+    /// How each palette slot wears the grain: `(tile, strength, relief, swap)`.
+    ///
+    /// A strength of 0 leaves the painted wall alone; 1 lets the scan swing the
+    /// wall's colour by its own full contrast. Above that it over-swings —
+    /// darker than anything in the photograph, and brighter. A swap above 0.5
+    /// samples the grain turned ninety degrees.
+    pub dress: [Vec4; PALETTE_SIZE as usize],
+    /// Every wall colour in the city, by `buildings::paint_slot`.
+    ///
+    /// A table rather than a `base_color` a material, because a wall is one
+    /// draw with every other wall of its mesh *and its material*: with a
+    /// material a colour, Landshüpf's twelve plasters over its three classes
+    /// took a street from 19 ms a frame to 21; with this it is under 19 again. The house carries its slot in a `MeshTag`
+    /// instead, and the shader looks both tables up with it.
+    pub paint: [Vec4; PAINT_SLOTS],
     /// Bays across a building face, and storeys up it.
     pub grid: Vec2,
-    pub tile: f32,
-    /// 0 leaves the painted wall alone; 1 lets the scan swing the wall's colour
-    /// by its own full contrast. Above that it over-swings — darker than
-    /// anything in the photograph, and brighter.
-    pub strength: f32,
-    pub relief: f32,
-    /// Above 0.5, the grain is sampled turned ninety degrees.
-    pub swap: f32,
 }
 
 impl Default for FacadeSettings {
@@ -67,10 +81,8 @@ impl Default for FacadeSettings {
             pane: rect(FacadeClass::Lowrise.pane(1)),
             ground: rect(FacadeClass::Lowrise.pane(0)),
             grid: Vec2::from(FacadeClass::Lowrise.grid()),
-            tile: GRAIN_TILE,
-            strength: 0.70,
-            relief: 0.90,
-            swap: 0.0,
+            dress: [Vec4::new(GRAIN_TILE, 0.70, GRAIN_RELIEF, 0.0); PALETTE_SIZE as usize],
+            paint: [Vec4::ONE; PAINT_SLOTS],
         }
     }
 }
@@ -274,27 +286,27 @@ impl FacadeGrain {
         } else {
             (library.get(grain_for(district, palette)), 1.0)
         };
-        let (tile, strength, swap) = DRESS[palette % DRESS.len()];
-        let default = FacadeSettings::default();
         Self {
             settings: FacadeSettings {
-                tile,
-                // Nothing scanned means nothing to say. An absent texture binds
-                // Bevy's white fallback, and while white is harmless as a
-                // colour modulation — it normalises against its own mean, which
-                // is also white — a white *normal* map decodes to (1, 1, 1),
-                // which is a constant forty-five degree tilt applied to every
-                // wall in the city. It never crashed and never looked broken
-                // enough to chase; it just lit the fallback city from a
-                // direction that does not exist.
-                strength: if scanned.is_some() { strength } else { 0.0 },
-                relief: if scanned.is_some() {
-                    default.relief * trust
-                } else {
-                    0.0
-                },
-                swap: if swap { 1.0 } else { 0.0 },
-                ..default
+                // All six, though only the slots that drew this set are ever
+                // looked up here: what makes two materials one is that nothing
+                // in them depends on the slot any more.
+                dress: DRESS.map(|(tile, strength, swap)| {
+                    // Nothing scanned means nothing to say. An absent texture
+                    // binds Bevy's white fallback, and while white is harmless
+                    // as a colour modulation — it normalises against its own
+                    // mean, which is also white — a white *normal* map decodes
+                    // to (1, 1, 1), which is a constant forty-five degree tilt
+                    // applied to every wall in the city. It never crashed and
+                    // never looked broken enough to chase; it just lit the
+                    // fallback city from a direction that does not exist.
+                    let (strength, relief) = match scanned {
+                        Some(_) => (strength, GRAIN_RELIEF * trust),
+                        None => (0.0, 0.0),
+                    };
+                    Vec4::new(tile, strength, relief, if swap { 1.0 } else { 0.0 })
+                }),
+                ..default()
             },
             color: scanned.map(|s| s.color.clone()),
             normal: scanned.map(|s| s.normal.clone()),
@@ -511,24 +523,30 @@ mod tests {
 
     #[test]
     fn the_grain_is_tiled_at_roughly_the_size_it_was_photographed() {
-        let settings = FacadeSettings::default();
-        assert!(
-            (1.0..=4.0).contains(&settings.tile),
-            "a wall grain tiled at {}m is either mush or wallpaper",
-            settings.tile
-        );
-        // The shader mixes towards the scan's own contrast, so anything above
-        // 1 over-swings: the wall would go darker than the darkest thing in the
-        // photograph and brighter than the brightest.
-        assert!(
-            (0.0..=1.0).contains(&settings.strength),
-            "grain strength {} is outside what the mix can mean",
-            settings.strength
-        );
-        assert!(
-            (0.0..=2.0).contains(&settings.relief),
-            "relief {} would tilt the surface past the wall it sits on",
-            settings.relief
-        );
+        for row in FacadeSettings::default()
+            .dress
+            .into_iter()
+            .chain(DRESS.map(|(tile, strength, _)| Vec4::new(tile, strength, GRAIN_RELIEF, 0.0)))
+        {
+            let [tile, strength, relief, _] = row.to_array();
+            assert!(
+                (1.0..=4.0).contains(&tile),
+                "a wall grain tiled at {}m is either mush or wallpaper",
+                tile
+            );
+            // The shader mixes towards the scan's own contrast, so anything above
+            // 1 over-swings: the wall would go darker than the darkest thing in the
+            // photograph and brighter than the brightest.
+            assert!(
+                (0.0..=1.0).contains(&strength),
+                "grain strength {} is outside what the mix can mean",
+                strength
+            );
+            assert!(
+                (0.0..=2.0).contains(&relief),
+                "relief {} would tilt the surface past the wall it sits on",
+                relief
+            );
+        }
     }
 }

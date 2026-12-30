@@ -38,7 +38,7 @@ use bevy::platform::collections::HashMap;
 use bevy::prelude::*;
 use serde::Deserialize;
 
-use super::citygen::{Block, Building, BuildingKind, CityLayout, Rect};
+use super::citygen::{Block, Building, BuildingKind, CityLayout, Portrait, Rect};
 use super::roadgraph::RoadGraph;
 use crate::core::config::CityStyle;
 
@@ -254,6 +254,20 @@ pub struct Footprint {
     /// `None` where the survey has no such building.
     #[serde(default)]
     pub eaves: Option<f32>,
+    /// What the front wall does at the top, whether an oriel hangs off it, and
+    /// what it is rendered in — off the list of monuments and its photographs
+    /// (`tools/bake-city.py --fronts`), for the houses on it.
+    #[serde(default)]
+    pub front: Option<crate::world::citygen::Front>,
+    #[serde(default)]
+    pub oriel: Option<bool>,
+    #[serde(default)]
+    pub plaster: Option<crate::world::citygen::Plaster>,
+    /// The way to the street this house is numbered in, as a yaw, on the part
+    /// of it that stands there. `None` asks the nearest carriageway, which for
+    /// a plot running through to a back lane is a coin toss.
+    #[serde(default)]
+    pub faces: Option<f32>,
 }
 
 /// The lowest wall the game will stand a roof on, whatever the survey says: a
@@ -507,7 +521,8 @@ fn open_ground(atlas: &Atlas, half_extent: f32) -> Vec<super::citygen::OpenGroun
 /// side whose outward normal has the largest dot with the direction of the
 /// nearest road.
 fn facing_the_street(graph: &RoadGraph, centre: Vec2, plot: &Footprint) -> (f32, f32, f32) {
-    let Some(towards) = nearest_street(graph, centre) else {
+    let addressed = plot.faces.map(|yaw| Vec2::new(yaw.sin(), yaw.cos()));
+    let Some(towards) = addressed.or_else(|| nearest_street(graph, centre)) else {
         return (plot.yaw, plot.frontage, plot.depth);
     };
     let quarter = std::f32::consts::FRAC_PI_2;
@@ -764,7 +779,10 @@ pub fn footprints(
                 Some(BuildingKind::Gate) => 14.0,
                 _ => rolled,
             });
-        let palette = rng.random_range(0..super::citygen::PALETTE_SIZE);
+        // Rolled first and overruled second, for the reason the height is: a
+        // house whose colour somebody looked up must not repaint the next one.
+        let rolled = rng.random_range(0..super::citygen::PALETTE_SIZE);
+        let palette = first.plaster.map_or(rolled, |plaster| plaster.slot());
         let kind = first.kind.unwrap_or(BuildingKind::Apartments);
         // A name gets a plate painted for it, once per distinct name — the
         // same arithmetic the street plates are built on, and for the same
@@ -814,6 +832,15 @@ pub fn footprints(
                 // slivers its outline was made of, and none of them is a
                 // second building — see `Building::annex`.
                 annex: part_index > 0,
+                // Off the part and not off the building: the front is on the
+                // front, and the bake knows which part stands at the street.
+                // The others say `Eaves` rather than nothing, or a back wing
+                // would roll for a gable the list would have mentioned.
+                portrait: Portrait {
+                    front: part.front,
+                    oriel: part.oriel,
+                    storeys: first.levels,
+                },
             });
         }
         blocks.push(Block {
@@ -1688,6 +1715,10 @@ mod tests {
             roof: None,
             levels: None,
             eaves: None,
+            front: None,
+            oriel: None,
+            plaster: None,
+            faces: None,
         };
         hill.buildings = vec![part("", 200.0), part("Burg", 200.0), part("", -200.0)];
         let (blocks, _) = footprints(&hill, &layout.graph, 1, 1000.0, CityStyle::Landshuepf);
@@ -1722,6 +1753,10 @@ mod tests {
             roof: Some(crate::world::citygen::RoofShape::Hipped),
             levels: None,
             eaves: None,
+            front: None,
+            oriel: None,
+            plaster: None,
+            faces: None,
         };
         // An L: a front wing on the street and a back wing behind it, then a
         // plain house next door.
@@ -1783,6 +1818,10 @@ mod tests {
             roof: None,
             levels: None,
             eaves,
+            front: None,
+            oriel: None,
+            plaster: None,
+            faces: None,
         };
         row.buildings = vec![
             house(-60.0, None, None),
@@ -1844,6 +1883,95 @@ mod tests {
         for pair in town.buildings.windows(2) {
             if pair[0].group.is_some() && pair[0].group == pair[1].group {
                 assert_eq!(pair[0].eaves, pair[1].eaves);
+            }
+        }
+    }
+
+    /// A known face is the face that is built: its colour whatever was rolled,
+    /// its gable on the front part only, and nobody else's house repainted.
+    #[test]
+    fn a_known_front_is_worn_and_repaints_nobody() {
+        use crate::world::citygen::{Front, Plaster};
+        let mut row = town(vec![street(&[(-200.0, 0.0), (200.0, 0.0)])]);
+        let house = |group: u32, x: f32, z: f32| Footprint {
+            name: String::new(),
+            centre: (x, z),
+            yaw: 0.0,
+            frontage: 12.0,
+            depth: 9.0,
+            height: None,
+            kind: None,
+            group: Some(group),
+            area: 108.0,
+            roof: None,
+            levels: None,
+            eaves: Some(10.0),
+            front: None,
+            oriel: None,
+            plaster: None,
+            faces: None,
+        };
+        row.buildings = vec![
+            house(0, -60.0, 14.0),
+            house(1, 0.0, 14.0),
+            house(1, 0.0, 24.0),
+            house(2, 60.0, 14.0),
+        ];
+        let (layout, _) = layout(&row, 1, 1000.0);
+        let build =
+            |row: &Atlas| footprints(row, &layout.graph, 1, 1000.0, CityStyle::Landshuepf).0;
+        let before = build(&row);
+        // The wing is the one at the street, and the street is the other way
+        // from the nearest one.
+        row.buildings[1].front = Some(Front::Eaves);
+        row.buildings[2].front = Some(Front::Stepped);
+        row.buildings[2].faces = Some(0.0);
+        for part in &mut row.buildings[1..3] {
+            part.plaster = Some(Plaster::Brick);
+            part.levels = Some(3);
+        }
+        let after = build(&row);
+        for block in [0, 2] {
+            assert_eq!(
+                before[block].buildings[0].palette,
+                after[block].buildings[0].palette
+            );
+            assert_eq!(after[block].buildings[0].portrait, Portrait::default());
+        }
+        let [body, front] = after[1].buildings[..] else {
+            panic!("a house in two parts is two boxes");
+        };
+        assert_eq!(front.palette, Plaster::Brick.slot());
+        assert_eq!(body.palette, front.palette);
+        assert_eq!(front.portrait.front, Some(Front::Stepped));
+        assert_eq!(body.portrait.front, Some(Front::Eaves));
+        let outward = |building: &Building| building.facing.unwrap().cos();
+        assert!(outward(&body) < -0.9, "the nearest street is behind it");
+        assert!(outward(&front) > 0.9, "the address was not believed");
+    }
+
+    /// The register's half of the committed file, one answer per building.
+    #[test]
+    fn the_committed_landshut_knows_its_listed_houses() {
+        let Some(town) = committed() else {
+            return;
+        };
+        let known: std::collections::HashSet<_> = town
+            .buildings
+            .iter()
+            .filter(|plot| plot.front.is_some() && plot.plaster.is_some())
+            .map(|plot| plot.group)
+            .collect();
+        assert!(
+            known.len() > 330,
+            "only {} listed houses are in the atlas: has `--fronts` been run?",
+            known.len()
+        );
+        for pair in town.buildings.windows(2) {
+            if pair[0].group.is_some() && pair[0].group == pair[1].group {
+                assert_eq!(pair[0].front.is_some(), pair[1].front.is_some());
+                assert_eq!(pair[0].plaster, pair[1].plaster);
+                assert_eq!(pair[0].levels, pair[1].levels);
             }
         }
     }

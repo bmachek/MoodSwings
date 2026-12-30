@@ -565,7 +565,10 @@ fn shutter(
 ) {
     // A house has no shop to shut, and a tower's ground floor is a lobby with
     // a curtain wall over it — neither has ever had a roller shutter.
-    if !matches!(class, FacadeClass::Lowrise | FacadeClass::Midrise) {
+    if !matches!(
+        class,
+        FacadeClass::Townhouse | FacadeClass::Lowrise | FacadeClass::Midrise
+    ) {
         return;
     }
     let (_, rows) = class.grid();
@@ -805,7 +808,10 @@ fn window_boxes(
     chunk: IVec2,
     rng: &mut ChaCha8Rng,
 ) {
-    if !matches!(class, FacadeClass::House | FacadeClass::Lowrise) {
+    if !matches!(
+        class,
+        FacadeClass::House | FacadeClass::Townhouse | FacadeClass::Lowrise
+    ) {
         return;
     }
     if rng.random_range(0.0..1.0) > 0.55 {

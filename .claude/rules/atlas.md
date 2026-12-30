@@ -90,7 +90,7 @@ diff hunk rather than a re-download of Overpass, Overture and a DEM tile. It is
 idempotent, it measures nothing (see the `tidy_bands` rule above), and a Rust
 test fails if the committed file has not had it run.
 
-`--relabel` is one of four line-surgery modes, and they share that contract:
+`--relabel` is one of five line-surgery modes, and they share that contract:
 each writes one kind of fact onto a committed atlas, fills rather than
 overrules, measures nothing that is written down, and writes the same file
 twice.
@@ -100,6 +100,7 @@ tools/bake-city.py --relabel assets/cities/landshut.ron
 tools/bake-city.py --reflag  assets/cities/landshut.ron roads.json
 tools/bake-city.py --rename  assets/cities/landshut.ron built.json
 tools/bake-city.py --eaves   assets/cities/landshut.ron data/*.gml
+tools/bake-city.py --fronts  assets/cities/landshut.ron tools/landshut-fronts.tsv
 ```
 
 `--eaves` reads the Bavarian survey's LoD2 building model (CC BY 4.0, tiles from
@@ -109,9 +110,27 @@ depending on who typed it. The game stands a roof on top of the height it is
 given, so `atlas::footprints` prefers `eaves` and does not clamp it to the
 style's band — except for the kinds that own their structure, whose height is a
 steeple's. It fills `roof` where the map was silent. A bake, `--from-ron`
-included, drops the eaves: run this last.
+included, drops the eaves: run this last but one.
 
-The middle two exist because the bake has always held tags it never wrote down.
+`--fronts` reads `tools/landshut-fronts.tsv`, 351 listed houses somebody has
+looked at: what the front wall does at the top (`front`), whether an `Erker`
+hangs off it (`oriel`), the nearest of twelve plasters (`plaster`), and the
+storeys, which fill `levels` where the map was silent. The register is
+hand-made — storeys off the monuments list, the other three by eye off the
+photographs — so a wrong house is corrected *there* and the mode rerun. It
+stands beside the tool because it is an input, and it carries no text and no
+picture. The runtime rolls everything it always rolled and only then overrules
+the roll (`Building::portrait`, `Plaster::slot`): skip a draw for a known house
+and every house after it in the file is repainted. The bake also reads the
+address: the front goes on the part nearest the street the house is numbered
+in, `faces` points it there, and the other parts say `Eaves`. Left to the
+nearest carriageway, one listed house in three showed its gable to the lane
+behind. Counted storeys
+pick the facade class (`FacadeClass::for_storeys`), which is the only way a
+`Townhouse` — three rows — is ever drawn; a count that does not fit the
+surveyed wall is ignored.
+
+`--reflag` and `--rename` exist because the bake has always held tags it never wrote down.
 One thing the map says that the game does not repeat: what the shops are
 called. `--rename` takes the OSM `name` tag so the Finanzamt and the
 Stadtresidenz wear their own, and the same tag names living companies and, in

@@ -49,7 +49,7 @@ use rand::RngExt;
 use rand_chacha::{ChaCha8Rng, rand_core::SeedableRng};
 
 use super::buildings::ChunkOf;
-use super::citygen::{BuildingKind, RoofShape};
+use super::citygen::{BuildingKind, Front, RoofShape};
 use super::gable::GableKit;
 use super::texture::{self, FacadeClass};
 use crate::core::config::RoofDials;
@@ -268,9 +268,28 @@ pub fn decide(
     kind: BuildingKind,
     core: bool,
     map: Option<RoofShape>,
+    front: Option<Front>,
     rolls: Rolls,
 ) -> Roof {
-    let low = matches!(class, FacadeClass::House | FacadeClass::Lowrise);
+    // Somebody has stood in front of this one. A screen is a screen whatever
+    // the survey saw behind it, a gable to the street is a gable, and a house
+    // known to have neither keeps the map's roof and loses only the roll: the
+    // screen dial is a share of the houses nobody has looked at.
+    let dials = match front {
+        Some(Front::Stepped | Front::Curved | Front::Crenellated) => {
+            return Roof::Screened;
+        }
+        Some(Front::Gable) => return Roof::Gabled,
+        Some(Front::Eaves) => RoofDials {
+            screened: 0.0,
+            ..dials
+        },
+        None => dials,
+    };
+    let low = matches!(
+        class,
+        FacadeClass::House | FacadeClass::Townhouse | FacadeClass::Lowrise
+    );
     let screened = low && core && rolls.screen < dials.screened;
     if let Some(shape) = map {
         return match shape {
@@ -308,7 +327,7 @@ pub fn decide(
     }
     match class {
         _ if screened => Roof::Screened,
-        FacadeClass::House | FacadeClass::Lowrise => {
+        FacadeClass::House | FacadeClass::Townhouse | FacadeClass::Lowrise => {
             if rolls.pitch >= dials.pitched {
                 Roof::Flat
             } else if rolls.hip < dials.hipped {
@@ -378,6 +397,19 @@ impl Pitch {
             along,
             hipped,
             ends: (end, end),
+        }
+    }
+
+    /// The roof of a house known to turn its gable to the street, whichever
+    /// way its plan is longer.
+    pub fn gable_on(frontage: f32, depth: f32, height: f32) -> Self {
+        Pitch {
+            ridge: Ridge::AlongDepth,
+            rise: Self::rise_for(frontage, height),
+            span: frontage,
+            along: depth,
+            hipped: false,
+            ends: (VERGE_OVERHANG, VERGE_OVERHANG),
         }
     }
 
@@ -1139,6 +1171,56 @@ pub fn spawn(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The rule as it stands for a house nobody has described, which is what
+    /// every test of the dials is about.
+    fn decide(
+        dials: RoofDials,
+        class: FacadeClass,
+        kind: BuildingKind,
+        core: bool,
+        map: Option<RoofShape>,
+        rolls: Rolls,
+    ) -> Roof {
+        super::decide(dials, class, kind, core, map, None, rolls)
+    }
+
+    /// What somebody saw from the pavement beats the survey, the district and
+    /// the roll; and a house known to have no screen never rolls one.
+    #[test]
+    fn a_known_front_is_the_front_that_is_built() {
+        let dials = crate::core::config::CityStyle::Landshuepf.roofs();
+        let build = |front, map, core| {
+            super::decide(
+                dials,
+                FacadeClass::Townhouse,
+                BuildingKind::Apartments,
+                core,
+                map,
+                Some(front),
+                Rolls {
+                    screen: 0.0,
+                    pitch: 0.0,
+                    hip: 0.99,
+                    age: 0,
+                },
+            )
+        };
+        for screen in [Front::Stepped, Front::Curved, Front::Crenellated] {
+            assert_eq!(
+                build(screen, Some(RoofShape::Hipped), false),
+                Roof::Screened
+            );
+        }
+        assert_eq!(build(Front::Gable, None, true), Roof::Gabled);
+        assert_eq!(build(Front::Eaves, None, true), Roof::Gabled);
+        assert_eq!(
+            build(Front::Eaves, Some(RoofShape::Hipped), true),
+            Roof::Hipped
+        );
+        // And the gable it turns to the street is on the street.
+        assert_eq!(Pitch::gable_on(14.0, 8.0, 9.0).ridge, Ridge::AlongDepth);
+    }
     use crate::core::config::CityStyle;
 
     fn rolls(screen: f32, pitch: f32, hip: f32) -> Rolls {

@@ -2096,7 +2096,8 @@ it, and keep the shots:
         --buildings-parquet <overture.parquet> --dem <copernicus.tif>
 
 with the bbox `tools/fetch-city.sh` names. It prints every band it moves, and
-it drops the surveyed eaves: follow it with `tools/bake-city.py --eaves`.
+it drops the surveyed eaves and the listed houses' fronts: follow it with
+`tools/bake-city.py --eaves` and then `--fronts`.
 
 A Gasse is flush. A lane no wider than one car, not arterial, and paved in
 setts or slabs is not a carriageway with kerbs down it — it is a lane, and an
